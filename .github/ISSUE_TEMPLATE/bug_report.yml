@@ -1,0 +1,16 @@
+name: Report a problem
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw and what you expected. A screenshot helps (hide your link and key).
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: e.g. Ubuntu 24.04 with Firefox, or Android 16 phone app, Mindbook 0.3.0

@@ -1,0 +1,127 @@
+/* verre tokens v0.1.0 - MIT. Prefix --vr-. Self-hosted, no CDN, no JS, no @import.
+   Modes: light (default) | dark | oled | solid (crisp, no blur). Set on <html data-theme="...">.
+   Contrast ratios (WCAG 2.2, computed) are listed in docs/DESIGN-RULES.md section 3. */
+
+:root{
+  /* space (4px grid), radius (concentric: inner = outer - padding), type */
+  --vr-s1:4px; --vr-s2:8px; --vr-s3:12px; --vr-s4:16px; --vr-s5:24px; --vr-s6:32px;
+  --vr-r-sm:8px; --vr-r-md:12px; --vr-r-lg:20px; --vr-r-pill:999px;
+  --vr-font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; /* no web fonts by default */
+  --vr-fs-sm:.875rem; --vr-fs-md:1rem; --vr-fs-lg:1.25rem; --vr-fs-xl:1.75rem;
+  --vr-fw-body:500; --vr-fw-strong:700;   /* light mode: never below 500 */
+  --vr-lh:1.5;
+  --vr-target:48px;                        /* min touch target (Android 48dp, iOS 44pt) */
+  /* motion: transitions only, never infinite animations (idle-frame-budget) */
+  --vr-t-fast:120ms; --vr-t-base:200ms; --vr-ease:cubic-bezier(.2,0,0,1);
+  --vr-z-base:0; --vr-z-chrome:10; --vr-z-sheet:20; --vr-z-toast:30;
+  --vr-focus:3px;
+}
+
+/* ---------- LIGHT (default): dark bold text, tinted-white glass ---------- */
+:root,[data-theme="light"]{
+  color-scheme:light;
+  --vr-bg:#F4F6FA;           --vr-surface:#FFFFFF;      --vr-surface-2:#E3E8F2;
+  --vr-text:#0B1220;         --vr-text-muted:#334155;   /* 17.3:1 / 9.6:1 on bg */
+  --vr-primary:#1D4ED8;      --vr-on-primary:#FFFFFF;   /* 6.7:1 */
+  --vr-danger:#B91C1C;       --vr-success:#15803D;      --vr-warning:#92400E; /* all >= 5:1 on white */
+  --vr-border:rgba(15,23,42,.49);                       /* >= 3:1 non-text (WCAG 1.4.11) */
+  --vr-focus-ring:#1D4ED8;
+  /* glass: high opacity in light mode so dark text keeps contrast on any backdrop */
+  --vr-glass-bg:rgba(255,255,255,.83);
+  --vr-glass-bg-strong:rgba(255,255,255,.92);
+  --vr-glass-border:rgba(15,23,42,.18);
+  --vr-glass-highlight:inset 0 1px 0 rgba(255,255,255,.9);   /* specular top edge */
+  --vr-glass-shadow:0 8px 24px rgba(15,23,42,.14);
+  --vr-glass-blur:14px;  --vr-glass-saturate:1.4;
+}
+
+/* ---------- DARK ---------- */
+[data-theme="dark"]{
+  color-scheme:dark;
+  --vr-bg:#0B1020;           --vr-surface:#161C30;      --vr-surface-2:#222A44;
+  --vr-text:#F1F5F9;         --vr-text-muted:#CBD5E1;   /* 17.3:1 / 12.8:1 */
+  --vr-primary:#8AB4FF;      --vr-on-primary:#0B1020;   /* 9.1:1 */
+  --vr-danger:#FF8A8A;       --vr-success:#4ADE80;      --vr-warning:#FBBF24;
+  --vr-border:rgba(241,245,249,.36);
+  --vr-focus-ring:#8AB4FF;
+  --vr-glass-bg:rgba(22,28,48,.82);
+  --vr-glass-bg-strong:rgba(22,28,48,.88);
+  --vr-glass-border:rgba(255,255,255,.18);
+  --vr-glass-highlight:inset 0 1px 0 rgba(255,255,255,.22);
+  --vr-glass-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+
+/* ---------- OLED: pure black, minimal glass (battery) ---------- */
+[data-theme="oled"]{
+  color-scheme:dark;
+  --vr-bg:#000000;           --vr-surface:#0A0C14;      --vr-surface-2:#141824;
+  --vr-text:#FFFFFF;         --vr-text-muted:#A8B3C7;   /* 21:1 / 9.9:1 */
+  --vr-primary:#8AB4FF;      --vr-on-primary:#000000;
+  --vr-danger:#FF8A8A;       --vr-success:#4ADE80;      --vr-warning:#FBBF24;
+  --vr-border:rgba(255,255,255,.34);
+  --vr-focus-ring:#8AB4FF;
+  --vr-glass-bg:rgba(10,12,20,.82);
+  --vr-glass-bg-strong:rgba(10,12,20,.94);
+  --vr-glass-border:rgba(255,255,255,.16);
+  --vr-glass-highlight:inset 0 1px 0 rgba(255,255,255,.14);
+  --vr-glass-shadow:0 0 0 transparent;
+  --vr-glass-blur:8px;
+}
+
+/* auto theme when the page sets no data-theme (keeps the light default for unknown) */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme]){
+    color-scheme:dark;
+    --vr-bg:#0B1020; --vr-surface:#161C30; --vr-surface-2:#222A44;
+    --vr-text:#F1F5F9; --vr-text-muted:#CBD5E1; --vr-primary:#8AB4FF; --vr-on-primary:#0B1020;
+    --vr-danger:#FF8A8A; --vr-success:#4ADE80; --vr-warning:#FBBF24;
+    --vr-border:rgba(241,245,249,.36); --vr-focus-ring:#8AB4FF;
+    --vr-glass-bg:rgba(22,28,48,.82); --vr-glass-bg-strong:rgba(22,28,48,.88);
+    --vr-glass-border:rgba(255,255,255,.18); --vr-glass-highlight:inset 0 1px 0 rgba(255,255,255,.22);
+    --vr-glass-shadow:0 8px 24px rgba(0,0,0,.5);
+  }
+}
+
+/* ---------- SOLID: crisp, no blur, no transparency (also the fallback) ----------
+   After the auto-dark block and with :root, so it also wins there. Empty shadows are transparent, not "none":
+   "inset ..., none" is invalid CSS and drops the whole box-shadow. */
+:root[data-glass="off"],[data-glass="off"]{
+  --vr-glass-bg:var(--vr-surface);  --vr-glass-bg-strong:var(--vr-surface);
+  --vr-glass-blur:0px;  --vr-glass-saturate:1;  --vr-glass-shadow:0 0 0 transparent;
+  --vr-glass-border:var(--vr-border);  --vr-glass-highlight:inset 0 0 0 transparent;
+}
+
+/* ---------- Components (glass only on chrome: nav, dock, sheet, toast; never on rows) ---------- */
+.vr-glass{
+  background:var(--vr-glass-bg); color:var(--vr-text);
+  border:1px solid var(--vr-glass-border); border-radius:var(--vr-r-lg);
+  box-shadow:var(--vr-glass-highlight),var(--vr-glass-shadow);
+  -webkit-backdrop-filter:blur(var(--vr-glass-blur)) saturate(var(--vr-glass-saturate));
+  backdrop-filter:blur(var(--vr-glass-blur)) saturate(var(--vr-glass-saturate));
+}
+.vr-glass--strong{background:var(--vr-glass-bg-strong)}   /* over busy images or text */
+.vr-surface{background:var(--vr-surface);color:var(--vr-text);border:1px solid var(--vr-border);border-radius:var(--vr-r-md)}
+.vr-text{font:var(--vr-fw-body) var(--vr-fs-md)/var(--vr-lh) var(--vr-font);color:var(--vr-text)}
+.vr-muted{color:var(--vr-text-muted)}
+.vr-btn{
+  min-height:var(--vr-target);min-width:var(--vr-target);padding:0 var(--vr-s4);
+  font:var(--vr-fw-strong) var(--vr-fs-md) var(--vr-font);
+  background:var(--vr-primary);color:var(--vr-on-primary);border:0;border-radius:var(--vr-r-pill);
+  transition:transform var(--vr-t-fast) var(--vr-ease);
+}
+.vr-btn:active{transform:scale(.97)}
+.vr-btn--ghost{background:transparent;color:var(--vr-primary);border:2px solid var(--vr-primary)}
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:var(--vr-focus) solid var(--vr-focus-ring);outline-offset:2px}
+
+/* ---------- Mandatory fallbacks ---------- */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .vr-glass{background:var(--vr-surface)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .vr-glass{background:var(--vr-surface);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--vr-border)}
+}
+@media (prefers-contrast:more){
+  :root{--vr-border:currentColor}
+  .vr-glass{background:var(--vr-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:1ms!important;animation:none!important}}

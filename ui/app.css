@@ -1,0 +1,90 @@
+/* Mindbook page: LiQuiD look on verre tokens. Glass only on chrome (rail, dock, shelf, composer, toast); reading is solid. */
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color:var(--vr-text);background:var(--vr-bg);overflow:hidden}
+.symbols,[hidden]{display:none!important}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-width:var(--vr-target);min-height:var(--vr-target);display:inline-flex;align-items:center;justify-content:center;gap:var(--vr-s2);border-radius:var(--vr-r-pill)}
+code{font-size:.92em}
+
+/* Built-in wallpaper: a still lake at dusk (wallpaper.svg), drawn once; nothing moves while idle. */
+.scene{position:fixed;inset:0;z-index:-1;background:#1B3558 url(wallpaper.svg) center/cover no-repeat}
+[data-theme="light"] .scene{filter:brightness(1.18) saturate(1.05)}
+[data-theme="oled"] .scene{background:#000}
+
+/* Glass finish from LiQuiD: sheen top to bottom and a bright edge, on top of verre's tinted fill. */
+.vr-glass{background-image:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 55%,rgba(255,255,255,.07));border-color:rgba(255,255,255,.32)}
+[data-theme="light"] .vr-glass{border-color:rgba(255,255,255,.75)}
+[data-glass="off"] .vr-glass,[data-theme="oled"] .vr-glass{background-image:none}
+
+#rail{position:fixed;left:var(--vr-s4);top:var(--vr-s4);bottom:var(--vr-s4);width:18rem;display:flex;flex-direction:column;gap:var(--vr-s3);padding:var(--vr-s4);border-radius:28px}
+.brand{display:flex;align-items:center;gap:var(--vr-s3);font-weight:var(--vr-fw-strong);font-size:var(--vr-fs-lg)}
+.brand img{border-radius:9px}
+#find{display:flex;align-items:center;gap:var(--vr-s2);padding:0 var(--vr-s3);background:var(--vr-surface);border:1px solid var(--vr-border);border-radius:var(--vr-r-pill)}
+#find input{flex:1;min-width:0;min-height:var(--vr-target);background:none;border:0;color:inherit;font:inherit;outline:none}
+#find:focus-within{outline:var(--vr-focus) solid var(--vr-focus-ring)}
+#tree{flex:1;overflow:auto;margin:0 calc(-1 * var(--vr-s2))}
+#tree details>summary{list-style:none;display:flex;align-items:center;gap:var(--vr-s2);min-height:40px;padding:0 var(--vr-s2);border-radius:var(--vr-r-sm);cursor:pointer;font-weight:var(--vr-fw-strong)}
+#tree details>summary::-webkit-details-marker{display:none}
+#tree details details{margin-left:var(--vr-s4)}
+#tree button{width:100%;justify-content:flex-start;min-height:40px;padding:0 var(--vr-s2) 0 var(--vr-s6);border-radius:var(--vr-r-sm);color:var(--vr-text-muted);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#tree button:hover,#tree summary:hover{background:rgba(255,255,255,.08);color:var(--vr-text)}
+#tree button[aria-current="true"]{background:var(--vr-surface);color:var(--vr-primary);font-weight:var(--vr-fw-strong)}
+#new{width:100%}
+
+#dock{position:fixed;top:var(--vr-s4);right:var(--vr-s4);z-index:var(--vr-z-chrome);display:flex;gap:var(--vr-s1);padding:var(--vr-s1) var(--vr-s2);border-radius:var(--vr-r-pill)}
+#dock button{position:relative;width:52px;height:52px}
+#dock button:hover{background:rgba(255,255,255,.12)}
+#dock button[aria-current="true"]{background:var(--vr-text);color:var(--vr-bg)}
+#badge{position:absolute;top:6px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--vr-danger);color:#0B1020;font-size:12px;line-height:18px}
+
+main{position:fixed;left:calc(18rem + 2 * var(--vr-s4));right:var(--vr-s4);top:calc(52px + 3 * var(--vr-s4));bottom:var(--vr-s4);display:flex;justify-content:center}
+.view{width:min(60rem,100%);display:flex;flex-direction:column;min-height:0}
+.sheet{background:var(--vr-surface);border:1px solid var(--vr-border);border-radius:28px;padding:var(--vr-s5);box-shadow:var(--vr-glass-shadow);overflow:auto}
+.sheet h1{margin:0 0 var(--vr-s4);font-size:var(--vr-fs-xl)}
+
+/* Home: LiQuiD's clock corner and a glass shelf of recent notes. Text sits on the picture, so it carries a shadow. */
+#home{justify-content:flex-end;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+#date{margin:0;font-size:1.6rem;font-weight:var(--vr-fw-strong)}
+#clock{margin:0;font-size:clamp(4rem,10vw,8rem);font-weight:300;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#status{margin:var(--vr-s2) 0 auto;font-size:1.35rem}
+#home .label{font-size:var(--vr-fs-sm);text-transform:uppercase;letter-spacing:.12em;margin:0 0 var(--vr-s2) var(--vr-s2)}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:var(--vr-s3);padding:var(--vr-s3);border-radius:28px;text-shadow:none}
+.shelf button{flex-direction:column;align-items:flex-start;justify-content:space-between;height:6.5rem;padding:var(--vr-s3);border-radius:18px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);text-align:left;color:var(--vr-text)}
+.shelf button:hover,.shelf button:focus-visible{background:rgba(255,255,255,.2);outline:3px solid #fff;outline-offset:0}
+.shelf b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.shelf small{color:var(--vr-text-muted)}
+
+.tabs{display:flex;align-items:center;gap:var(--vr-s1);margin:calc(-1 * var(--vr-s3)) calc(-1 * var(--vr-s3)) 0}
+.tabs .vr-tabs{flex:1;background:none}
+.vr-tabs>button{border-radius:var(--vr-r-pill);border:0}
+.vr-tabs>button[aria-current="page"]{background:var(--vr-surface-2);color:var(--vr-text);font-weight:var(--vr-fw-strong)}
+#preview[aria-pressed="true"]{color:var(--vr-primary)}
+.meta{display:flex;justify-content:space-between;gap:var(--vr-s3);font-size:var(--vr-fs-sm);color:var(--vr-text-muted);padding:var(--vr-s3) var(--vr-s1)}
+#editor{flex:1;width:100%;resize:none;border:0;outline:none;background:none;color:var(--vr-text);font:var(--vr-fw-body) 1.05rem/1.7 var(--vr-font);padding:var(--vr-s2) var(--vr-s1)}
+#rendered{flex:1;overflow:auto;line-height:1.7;padding:0 var(--vr-s1);overflow-wrap:anywhere}
+#rendered pre,#excerpt,#screen{background:var(--vr-bg);border-radius:var(--vr-r-md);padding:var(--vr-s3);overflow:auto;font-size:.85rem;line-height:1.5}
+#rendered a{color:var(--vr-primary)}
+
+.chips{display:flex;gap:var(--vr-s2);margin-bottom:var(--vr-s4)}
+.vr-list{overflow:auto}
+.vr-row small{display:block;color:var(--vr-text-muted);overflow-wrap:anywhere}
+.vr-row .vr-badge{flex:none}
+#excerpt,#screen{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--vr-s4) 0 0;max-height:60vh}
+#screen{flex:1;max-height:none;min-height:12rem}
+#agents{padding-bottom:calc(var(--vr-target) + 3 * var(--vr-s4))}
+
+#composer{position:fixed;left:calc(50% + 9rem + var(--vr-s4));transform:translateX(-50%);bottom:var(--vr-s5);width:min(52rem,calc(100% - 22rem));display:flex;align-items:flex-end;gap:var(--vr-s2);padding:var(--vr-s2);border-radius:28px;z-index:var(--vr-z-chrome)}
+#composer textarea{flex:1;resize:none;max-height:10rem;min-height:var(--vr-target);border:0;outline:none;background:none;color:var(--vr-text);font:inherit;padding:var(--vr-s3)}
+#composer .vr-btn{padding:0}
+#toast{position:fixed;left:50%;bottom:var(--vr-s6);transform:translateX(-50%);padding:var(--vr-s3) var(--vr-s5);border-radius:var(--vr-r-pill);z-index:var(--vr-z-toast);font-weight:var(--vr-fw-strong)}
+
+@media (max-width:52rem){
+  #rail{right:var(--vr-s3);left:var(--vr-s3);width:auto;top:calc(52px + 3 * var(--vr-s3));bottom:var(--vr-s3);z-index:var(--vr-z-sheet)}
+  body:not(.files) #rail{display:none}
+  main{left:var(--vr-s3);right:var(--vr-s3);top:calc(52px + 3 * var(--vr-s3));bottom:var(--vr-s3)}
+  #dock{left:var(--vr-s3);right:var(--vr-s3);justify-content:space-between}
+  #composer{left:var(--vr-s3);right:var(--vr-s3);width:auto;transform:none;bottom:var(--vr-s3)}
+  .sheet{padding:var(--vr-s4);border-radius:22px}
+}
+@media (min-width:52.001rem){#dock [data-view="files"]{display:none}}

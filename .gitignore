@@ -1,0 +1,8 @@
+/target/
+/android/build/
+/android/dist/
+/android/release.keystore
+/dist/
+/evidence/
+/experiments/
+*.bak*

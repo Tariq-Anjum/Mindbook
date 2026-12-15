@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#152B4A"/><stop offset=".45" stop-color="#2F5F8C"/><stop offset=".7" stop-color="#7FAFD0"/><stop offset=".78" stop-color="#C9DCE6"/></linearGradient>
+<radialGradient id="sun" cx=".68" cy=".62" r=".45"><stop offset="0" stop-color="#FFE7C2" stop-opacity=".55"/><stop offset="1" stop-color="#FFE7C2" stop-opacity="0"/></radialGradient>
+<linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7C9FBF"/><stop offset="1" stop-color="#5F84A8"/></linearGradient>
+<linearGradient id="mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3E6A90"/><stop offset="1" stop-color="#2A4C6E"/></linearGradient>
+<linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9CC3DA"/><stop offset="1" stop-color="#3D7CA0"/></linearGradient>
+<linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C7A4E"/><stop offset="1" stop-color="#14361F"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<rect width="1600" height="900" fill="url(#sun)"/>
+<path fill="url(#far)" d="M0 560 L120 470 L210 510 L330 400 L430 470 L560 380 L700 480 L820 420 L930 470 L1060 360 L1180 450 L1300 400 L1420 470 L1600 410 V900 H0Z"/>
+<path fill="url(#mid)" d="M0 610 L150 540 L260 580 L420 500 L560 590 L700 540 L860 610 L1000 520 L1130 590 L1290 530 L1450 600 L1600 560 V900 H0Z"/>
+<path fill="url(#lake)" d="M0 640 H1600 V700 H0Z"/>
+<path fill="#FFFFFF" fill-opacity=".18" d="M980 652 h260 v3 h-260z M1040 664 h160 v2 h-160z M1090 676 h90 v2 h-90z"/>
+<path fill="url(#near)" d="M0 700 C200 650 380 690 520 670 C700 640 860 700 1040 680 C1220 660 1380 690 1600 650 V900 H0Z"/>
+<path fill="#0F2A18" fill-opacity=".55" d="M0 780 C260 740 520 800 800 770 C1080 740 1320 790 1600 760 V900 H0Z"/>
+</svg>

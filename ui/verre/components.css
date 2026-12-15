@@ -1,0 +1,401 @@
+/* verre components v0.1.0 - MIT.
+   Requires tokens/tokens.css to be loaded first. Uses --vr-* tokens only. */
+
+/* ---------- Buttons ---------- */
+.vr-btn{
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--vr-s2);
+  min-height:var(--vr-target);
+  min-width:var(--vr-target);
+  padding:0 var(--vr-s4);
+  font:var(--vr-fw-strong) var(--vr-fs-md)/1.2 var(--vr-font);
+  text-decoration:none;
+  cursor:pointer;
+  background:var(--vr-primary);
+  color:var(--vr-on-primary);
+  border:1px solid var(--vr-primary);
+  border-radius:var(--vr-r-pill);
+  transition:transform var(--vr-t-fast) var(--vr-ease),border-color var(--vr-t-fast) var(--vr-ease);
+}
+.vr-btn:active{transform:scale(.97)}
+.vr-btn--primary{
+  background:var(--vr-primary);
+  color:var(--vr-on-primary);
+  border-color:var(--vr-primary);
+}
+.vr-btn--secondary{
+  background:var(--vr-surface);
+  color:var(--vr-text);
+  border-color:var(--vr-border);
+}
+.vr-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]){
+  border-color:var(--vr-primary);
+}
+.vr-btn--quiet{
+  background:transparent;
+  color:var(--vr-primary);
+  border-color:transparent;
+}
+.vr-btn--quiet:hover:not(:disabled):not([aria-disabled="true"]){
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.vr-btn:disabled,
+.vr-btn[aria-disabled="true"]{
+  opacity:.45;
+  cursor:not-allowed;
+  pointer-events:none;
+  transform:none;
+}
+
+/* ---------- Cards ---------- */
+.vr-card{
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  gap:var(--vr-s3);
+  padding:var(--vr-s4);
+  background:var(--vr-surface);
+  color:var(--vr-text);
+  border:1px solid var(--vr-border);
+  border-radius:var(--vr-r-md);
+}
+.vr-card--surface{
+  background:var(--vr-surface);
+  border-color:var(--vr-border);
+  border-radius:var(--vr-r-md);
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.vr-card--glass{
+  background:var(--vr-glass-bg);
+  color:var(--vr-text);
+  border:1px solid var(--vr-glass-border);
+  border-radius:var(--vr-r-lg);
+  box-shadow:var(--vr-glass-highlight),var(--vr-glass-shadow);
+  -webkit-backdrop-filter:blur(var(--vr-glass-blur)) saturate(var(--vr-glass-saturate));
+  backdrop-filter:blur(var(--vr-glass-blur)) saturate(var(--vr-glass-saturate));
+}
+.vr-card__title{
+  margin:0;
+  font:var(--vr-fw-strong) var(--vr-fs-lg)/var(--vr-lh) var(--vr-font);
+  color:var(--vr-text);
+}
+
+/* ---------- Text input + label + error ---------- */
+.vr-field{
+  display:flex;
+  flex-direction:column;
+  gap:var(--vr-s1);
+}
+.vr-label{
+  font:var(--vr-fw-strong) var(--vr-fs-sm)/var(--vr-lh) var(--vr-font);
+  color:var(--vr-text);
+}
+.vr-input{
+  box-sizing:border-box;
+  width:100%;
+  min-height:var(--vr-target);
+  padding:var(--vr-s2) var(--vr-s3);
+  font:var(--vr-fw-body) var(--vr-fs-md)/var(--vr-lh) var(--vr-font);
+  color:var(--vr-text);
+  background:var(--vr-surface);
+  border:1px solid var(--vr-border);
+  border-radius:var(--vr-r-sm);
+  transition:border-color var(--vr-t-fast) var(--vr-ease);
+}
+.vr-input::placeholder{
+  color:var(--vr-text-muted);
+  opacity:1;
+}
+.vr-input[aria-invalid="true"],
+.vr-input--error{
+  border-color:var(--vr-danger);
+  border-width:2px;
+}
+.vr-input:disabled{
+  opacity:.45;
+  cursor:not-allowed;
+}
+.vr-error{
+  margin:0;
+  font:var(--vr-fw-body) var(--vr-fs-sm)/var(--vr-lh) var(--vr-font);
+  color:var(--vr-danger);
+}
+
+/* ---------- Switch / toggle ---------- */
+.vr-switch{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  gap:var(--vr-s3);
+  min-height:var(--vr-target);
+  cursor:pointer;
+}
+.vr-switch__input{
+  position:absolute;
+  opacity:0;
+  width:1px;
+  height:1px;
+  margin:0;
+}
+.vr-switch__track{
+  position:relative;
+  flex-shrink:0;
+  box-sizing:border-box;
+  width:52px;
+  height:32px;
+  border-radius:var(--vr-r-pill);
+  background:var(--vr-surface);
+  border:2px solid var(--vr-border);
+  transition:background-color var(--vr-t-fast) var(--vr-ease),border-color var(--vr-t-fast) var(--vr-ease);
+}
+.vr-switch__track::after{
+  content:"";
+  position:absolute;
+  top:4px;
+  left:4px;
+  width:20px;
+  height:20px;
+  border-radius:var(--vr-r-pill);
+  background:var(--vr-text-muted);
+  transition:transform var(--vr-t-fast) var(--vr-ease),background-color var(--vr-t-fast) var(--vr-ease);
+}
+.vr-switch__input:checked + .vr-switch__track{
+  background:var(--vr-primary);
+  border-color:var(--vr-primary);
+}
+.vr-switch__input:checked + .vr-switch__track::after{
+  background:var(--vr-on-primary);
+  transform:translateX(20px);
+}
+.vr-switch__input:focus-visible + .vr-switch__track{
+  outline:var(--vr-focus) solid var(--vr-focus-ring);
+  outline-offset:2px;
+}
+.vr-switch__label{
+  font:var(--vr-fw-body) var(--vr-fs-md)/var(--vr-lh) var(--vr-font);
+  color:var(--vr-text);
+}
+.vr-switch__input:disabled + .vr-switch__track,
+.vr-switch__input:disabled ~ .vr-switch__label{
+  opacity:.45;
+  cursor:not-allowed;
+}
+
+/* ---------- Badge / chip ---------- */
+.vr-badge,
+.vr-chip{
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:center;
+  gap:var(--vr-s1);
+  padding:var(--vr-s1) var(--vr-s3);
+  border-radius:var(--vr-r-pill);
+  font:var(--vr-fw-strong) var(--vr-fs-sm)/1.2 var(--vr-font);
+  background:var(--vr-surface);
+  color:var(--vr-text);
+  border:1px solid var(--vr-border);
+}
+button.vr-chip,
+a.vr-chip{
+  min-height:var(--vr-target);
+  padding:0 var(--vr-s4);
+  cursor:pointer;
+  text-decoration:none;
+  transition:border-color var(--vr-t-fast) var(--vr-ease),background-color var(--vr-t-fast) var(--vr-ease);
+}
+button.vr-chip:hover:not(:disabled),
+a.vr-chip:hover{
+  border-color:var(--vr-primary);
+}
+.vr-chip[aria-pressed="true"],
+.vr-badge--primary{
+  background:var(--vr-primary);
+  color:var(--vr-on-primary);
+  border-color:var(--vr-primary);
+}
+.vr-badge--danger{
+  color:var(--vr-danger);
+  border-color:var(--vr-danger);
+}
+.vr-badge--success{
+  color:var(--vr-success);
+  border-color:var(--vr-success);
+}
+.vr-badge--warning{
+  color:var(--vr-warning);
+  border-color:var(--vr-warning);
+}
+
+/* ---------- List row ---------- */
+.vr-list{
+  box-sizing:border-box;
+  list-style:none;
+  margin:0;
+  padding:0;
+  background:var(--vr-surface);
+  color:var(--vr-text);
+  border:1px solid var(--vr-border);
+  border-radius:var(--vr-r-md);
+  overflow:hidden;
+}
+.vr-row{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--vr-s3);
+  min-height:var(--vr-target);
+  padding:var(--vr-s3) var(--vr-s4);
+  background:var(--vr-surface);
+  color:var(--vr-text);
+}
+a.vr-row,
+button.vr-row{
+  width:100%;
+  border:0;
+  text-align:left;
+  font:inherit;
+  cursor:pointer;
+  text-decoration:none;
+}
+/* The list clips its corners (overflow:hidden), so a row draws its focus ring inside itself. */
+a.vr-row:focus-visible,
+button.vr-row:focus-visible{outline-offset:calc(var(--vr-focus) * -1)}
+.vr-row + .vr-row,
+.vr-list > li + li{
+  border-top:1px solid var(--vr-border);
+}
+a.vr-row:hover .vr-row__title,
+button.vr-row:hover .vr-row__title{
+  color:var(--vr-primary);
+}
+.vr-row__main{
+  display:flex;
+  flex-direction:column;
+  gap:var(--vr-s1);
+  min-width:0;
+  flex:1;
+}
+.vr-row__title{
+  font:var(--vr-fw-strong) var(--vr-fs-md)/var(--vr-lh) var(--vr-font);
+  color:var(--vr-text);
+}
+.vr-row__meta{
+  font:var(--vr-fw-body) var(--vr-fs-sm)/var(--vr-lh) var(--vr-font);
+  color:var(--vr-text-muted);
+}
+.vr-row__end{
+  display:flex;
+  align-items:center;
+  gap:var(--vr-s2);
+  flex-shrink:0;
+}
+
+/* ---------- Top bar ---------- */
+.vr-topbar{
+  position:sticky;
+  top:0;
+  z-index:var(--vr-z-chrome);
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--vr-s3);
+  flex-wrap:wrap;
+  min-height:var(--vr-target);
+  padding:var(--vr-s2) var(--vr-s4);
+  background:var(--vr-glass-bg);
+  color:var(--vr-text);
+  border-bottom:1px solid var(--vr-glass-border);
+  box-shadow:var(--vr-glass-highlight),var(--vr-glass-shadow);
+  -webkit-backdrop-filter:blur(var(--vr-glass-blur)) saturate(var(--vr-glass-saturate));
+  backdrop-filter:blur(var(--vr-glass-blur)) saturate(var(--vr-glass-saturate));
+}
+.vr-topbar--solid{
+  background:var(--vr-surface);
+  border-bottom-color:var(--vr-border);
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.vr-topbar__title{
+  margin:0;
+  font:var(--vr-fw-strong) var(--vr-fs-lg)/1.2 var(--vr-font);
+  color:var(--vr-text);
+}
+.vr-topbar__actions{
+  display:flex;
+  align-items:center;
+  gap:var(--vr-s2);
+  flex-wrap:wrap;
+}
+
+/* Document tabs. Use a labelled nav and mark the open page with aria-current. */
+.vr-tabs{
+  display:flex;
+  min-width:0;
+  overflow-x:auto;
+  scrollbar-width:thin;
+  background:var(--vr-bg);
+}
+.vr-tabs > button{
+  flex:none;
+  min-width:var(--vr-target);
+  min-height:var(--vr-target);
+  padding:0 var(--vr-s4);
+  border:0;
+  border-inline-end:1px solid var(--vr-surface-2);
+  background:transparent;
+  color:var(--vr-text-muted);
+  font:var(--vr-fw-body) var(--vr-fs-sm) var(--vr-font);
+  cursor:pointer;
+}
+.vr-tabs > button:hover{color:var(--vr-primary)}
+.vr-tabs > button[aria-current="page"]{
+  background:var(--vr-surface);
+  color:var(--vr-primary);
+  box-shadow:inset 0 var(--vr-focus) var(--vr-primary);
+  font-weight:var(--vr-fw-strong);
+}
+.vr-tabs > button:focus-visible{outline-offset:calc(-1 * var(--vr-focus))}
+
+/* ---------- Mandatory fallbacks ---------- */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .vr-card--glass,
+  .vr-topbar{
+    background:var(--vr-surface);
+  }
+}
+@media (prefers-reduced-transparency:reduce){
+  .vr-card--glass,
+  .vr-topbar{
+    background:var(--vr-surface);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+    border-color:var(--vr-border);
+  }
+}
+@media (prefers-contrast:more){
+  .vr-card--glass,
+  .vr-topbar{
+    background:var(--vr-surface);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+    border-color:var(--vr-border);
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  .vr-btn,
+  .vr-input,
+  .vr-switch__track,
+  .vr-switch__track::after,
+  .vr-chip{
+    transition-duration:1ms;
+  }
+}
