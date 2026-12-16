@@ -11,7 +11,7 @@ pub const REPO: &str = "Tariq-Anjum/Mindbook";
 const BUNDLE: &str = "mindbook-linux-x86_64.tar.gz";
 
 /// The system curl, https only (after redirects too), TLS 1.2 or newer, at most 5 redirects, with a size cap.
-fn fetch(url: &str, most: u64, to: Option<&Path>) -> io::Result<Vec<u8>> {
+pub(crate) fn fetch(url: &str, most: u64, to: Option<&Path>) -> io::Result<Vec<u8>> {
     let mut c = Command::new("curl");
     c.args([
         "--proto",

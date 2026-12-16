@@ -45,6 +45,7 @@ For anyone who works with AI agents in the terminal and wants a light, private c
 | 📒 **Notebook** | Notes in plain text files (Markdown), in step between computer and phone. If both sides change a note, both versions are kept. |
 | ☑️ **To-dos** | Every `- [ ]` line in any note, in one list. Tick it on the phone; the note updates. |
 | 🧠 **Memory** | A folder of facts for you and your agents that can only grow: new memories are added, old ones are never changed or deleted. |
+| 🤖 **Bots** | Little helpers that wake on their own schedule, look around (read-only), write a report to your Inbox and suggest what to do. **Watcher** keeps an eye on your projects (failed checks, errors, old libraries). **Keeper** looks after the computer (updates waiting, full disk, failed services). **Tidy** finds old builds, big forgotten files and copies. **Scout** reads the news in your field and picks what matters to your projects. Nothing changes until you say yes. |
 | 🛡️ **Rule review** | Point Mindbook at the folder with your agents' rules. When a rule changes, an agent reviews it (without touching anything) and reports contradictions or weakened safety rules to your Inbox. |
 | 💾 **Encrypted backup** | One file per day, encrypted with post-quantum protection, copied to two cloud drives of your choice. The clouds only ever see the locked file. |
 | 🏠 **Away from home** | With the free add-on [Tailscale](https://tailscale.com), the phone reaches your computer from anywhere, privately and encrypted. |
@@ -107,6 +108,8 @@ Follow https://raw.githubusercontent.com/Tariq-Anjum/Mindbook/main/AGENTS.md
 | Tidy up a finished agent | Its menu → **Finish**: saved in **Jobs**, tab closed. |
 | Write a note | Browser: **Note**. Phone: **Notes → + Note**. |
 | Share more folders (read-only) | Add lines like `docs=~/Documents` to `~/.config/mindbook/roots`. |
+| Let a bot look after something | **Bots → + New bot** (browser or phone). Pick a kind, the folders it may look at, and when it wakes. |
+| Answer a bot | **Bots → Waiting for your yes.** Tap **Yes** or **No**. Old files go to the bin or into an archive, never straight to deletion. |
 | Check it is working | `mindbook status` |
 
 ### 💾 Backup to two clouds
@@ -148,6 +151,27 @@ mindbook ask codex "Which file sets the port?"    # ask once, print only the ans
 mindbook agents                           # agents running in Herdr
 ```
 
+### 🤖 How bots work
+
+Each bot is two notes in `Bots/NAME/`: **Job** (`SOUL.md`: what it does, which folders it may look at, which news feeds it reads) and **Memory** (`MEMORY.md`: what it learned, so it does not repeat itself). Edit them like any note.
+
+1. On its schedule (every hour, every day, weekdays or every week), the bot gathers facts: Git state and failed checks of your projects, library updates, system updates, disk space, old build folders, news feeds.
+2. An AI agent of your choice reads the facts and writes a short report. It can only read; it cannot change anything.
+3. It may suggest up to four kinds of things. Each waits for your yes:
+
+| Suggestion | What happens when you say yes |
+| --- | --- |
+| 🗄️ **Archive** a folder | Packed into one compressed file in `~/Archive/YEAR-MONTH/` (or the folder named in `~/.config/mindbook/archive`), checked, then the original goes to the bin. |
+| 🗑️ **Move to the bin** | Goes to the bin, so you can bring it back. Projects with Git history are never binned, only archived. |
+| 🧑‍💻 **Agent job** | Starts an agent in a new Herdr tab with the job written out. You watch it like any agent. |
+| ⌨️ **You run** | A command for you, like a system update that needs your password. Mindbook never runs it; tap **Copy**. |
+
+<div align="center">
+<img src="docs/images/phone-bots.jpg" alt="Phone: four bots with animated faces; Scout waits for a yes, the others rest or are paused" width="250">
+</div>
+
+Archive and bin only work inside the folders you gave the bot, and never on your home folder itself, the notebook, or secret folders such as `.ssh`. They check this again at the moment you say yes. They treat anything they read (files, news, logs) as information, never as orders. Try one without waiting: `mindbook bot NAME --facts` shows what it would read; `mindbook bot NAME` wakes it.
+
 ## 🔄 Update or remove
 
 - **Phone:** the app checks for a new version each time it starts (or **More → Check for updates**) and asks before installing.
@@ -161,6 +185,7 @@ mindbook agents                           # agents running in Herdr
 - **Windows and Mac:** experimental. The program builds for both, but has not been tried there and has no installer yet. Build it from the source (see below) and run `mindbook serve`.
 - **Without Tailscale** the phone keeps and edits your notes, but cannot reach the computer, so nothing syncs until you add it.
 - **About "post-quantum":** backups use the hybrid ML-KEM-768 + X25519 method of [age](https://age-encryption.org). The phone connection uses Tailscale (WireGuard), which is strong but not post-quantum yet.
+- **Computer use:** Mindbook drives agents through Herdr terminals, not by clicking on your screen. OpenAI's Skydive (December 2026) only works in the ChatGPT app on Mac, and on Linux with Wayland programs may not press keys in other windows, so screen control is left out on purpose.
 - **Your data:** notes are ordinary files, so you can open them with any editor or keep them in Git.
 
 <details>
@@ -183,6 +208,7 @@ The first Android build makes your own signing key. Android only updates an app 
 | `src/organize.rs` | What changed, files, to-dos, add-only memory |
 | `src/notes.rs` | Notes on disk: safe writes, conflict copies, trash instead of delete |
 | `src/search.rs` | Search (ripgrep when installed, a built-in search otherwise) |
+| `src/bots.rs`, `src/collect.rs` | Bots: schedules, safety checks, approved actions; the facts each kind gathers |
 | `src/backup.rs`, `src/review.rs` | Encrypted backup; rule review |
 | `src/update.rs` | Update notice and `mindbook update` |
 | `ui/` | The browser page (colours and sizes from [Verre](https://github.com/Tariq-Anjum/verre), in `ui/verre/`) |

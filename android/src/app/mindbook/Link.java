@@ -105,6 +105,15 @@ public final class Link extends Service {
             for (int i = 0; i < list.length(); i++) {
                 org.json.JSONObject e = list.getJSONObject(i);
                 String kind = e.optString("kind"), agent = e.optString("agent"), what = e.optString("what"), pane = e.optString("pane");
+                if (e.optBoolean("bot")) { // a bot made suggestions: one tap opens Bots
+                    if (!kind.equals("needs")) continue;
+                    int bid = ("bot" + e.optLong("seq")).hashCode();
+                    Intent open = new Intent(c, Main.class).putExtra("view", "bots");
+                    c.getSystemService(NotificationManager.class).notify(bid, new Notification.Builder(c, MESSAGES).setSmallIcon(R.drawable.ic_bots)
+                            .setContentTitle(what).setContentText("Nothing happens until you say yes. Tap to look.").setAutoCancel(true)
+                            .setContentIntent(PendingIntent.getActivity(c, bid, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+                    continue;
+                }
                 if (kind.equals("answer")) continue; // answers arrive as Inbox notes, already shown
                 boolean needs = kind.equals("needs-you");
                 if (!needs && !prefs.getBoolean("notifyFinished", true)) continue;

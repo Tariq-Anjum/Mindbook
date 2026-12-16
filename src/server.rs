@@ -1,5 +1,5 @@
 //! A small HTTP server for the browser page and the phone app. Loopback, or a Tailscale address; every API call needs the token.
-use crate::{config::Config, herdr, notes, organize, search, tasks};
+use crate::{bots, config::Config, herdr, notes, organize, search, tasks};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -83,6 +83,123 @@ fn alert(app: &App, mut e: Value) {
     }
     drop(w);
     bump(app);
+}
+
+/// The bot now working, if any: one at a time keeps the computer and the agent plans calm.
+static WORKING: Mutex<Option<String>> = Mutex::new(None);
+
+fn working() -> Option<String> {
+    WORKING.lock().unwrap().clone()
+}
+
+/// Start one bot run in the background; its report becomes an Inbox note and an alert.
+fn start_bot(app: &Arc<App>, id: &str) -> io::Result<()> {
+    {
+        let mut w = WORKING.lock().unwrap();
+        if let Some(b) = w.as_ref() {
+            return Err(io::Error::other(format!(
+                "{b} is working; try again when it is done"
+            )));
+        }
+        *w = Some(id.to_string());
+    }
+    bump(app);
+    let (a, home, state) = (app.clone(), app.cfg.home.clone(), app.cfg.state.clone());
+    let id2 = id.to_string();
+    let a2 = app.clone();
+    // Collecting facts can take minutes (updates, sizes), so it runs on its own thread too.
+    thread::spawn(move || {
+        let r = bots::run(&home, &state, &id2, move |out| {
+            *WORKING.lock().unwrap() = None;
+            match out {
+                Ok((name, body, waiting, ok)) => {
+                    let title = format!("{name} report");
+                    let path = notes::add(&a.cfg.home, "Inbox", &title, &body).unwrap_or_default();
+                    let kind = if waiting > 0 { "needs" } else { "answer" };
+                    let what = if waiting > 0 {
+                        format!("{name} has {waiting} suggestion(s) for you")
+                    } else {
+                        title
+                    };
+                    alert(
+                        &a,
+                        json!({"kind": kind, "what": what, "path": path, "agent": name, "ok": ok, "bot": true}),
+                    );
+                }
+                Err(e) => {
+                    let _ = notes::add(&a.cfg.home, "Inbox", "A bot run failed", &e.to_string());
+                    bump(&a);
+                }
+            }
+        });
+        if let Err(e) = r {
+            *WORKING.lock().unwrap() = None;
+            let _ = notes::add(
+                &a2.cfg.home,
+                "Inbox",
+                "A bot could not start",
+                &e.to_string(),
+            );
+            bump(&a2);
+        }
+    });
+    Ok(())
+}
+
+/// Bots for the page and the phone: settings, state, last runs, and the suggestions waiting for a yes.
+fn bots_view(app: &App) -> Value {
+    let store = bots::load(&app.cfg.state);
+    let busy = working();
+    let off = bots::offset();
+    let waiting: Vec<Value> = store["suggestions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| s["state"] == "waiting")
+        .cloned()
+        .collect();
+    let list: Vec<Value> = store["bots"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(id, b)| {
+            let mut b = b.clone();
+            let n = waiting.iter().filter(|s| s["bot"] == id.as_str()).count();
+            b["id"] = json!(id);
+            b["waiting"] = json!(n);
+            b["state"] = json!(if busy.as_deref() == Some(id) {
+                "working"
+            } else if b["on"] != true {
+                "paused"
+            } else if n > 0 {
+                "needs"
+            } else {
+                "idle"
+            });
+            b["folder"] = json!(bots::folder(&b));
+            // The next moment it will wake: the next slot after now (looked up a day at a time, a week at most).
+            let now = bots::now();
+            let next = (1..=8 * 24).map(|h| now + h * 3600).find_map(|t| {
+                bots::slot(
+                    b["every"].as_str().unwrap_or(""),
+                    b["at"].as_str().unwrap_or(""),
+                    b["day"].as_u64().unwrap_or(0),
+                    t,
+                    off,
+                )
+                .filter(|s| *s > now)
+            });
+            b["next"] = json!(next);
+            b
+        })
+        .collect();
+    let kinds: Vec<Value> = bots::KINDS
+        .iter()
+        .map(
+            |k| json!({"id": k.id, "name": k.name, "blurb": k.blurb, "every": k.every, "at": k.at}),
+        )
+        .collect();
+    json!({"bots": list, "kinds": kinds, "suggestions": waiting, "tools": tasks::available(), "working": busy, "archive": bots::archive_dir()})
 }
 
 /// Loopback, Tailscale IPv4 (100.64.0.0/10) or Tailscale IPv6 (fd7a:115c:a1e0::/48). Never a LAN or public address.
@@ -205,6 +322,24 @@ pub fn serve(cfg: Config, extra: &[String]) -> io::Result<()> {
                     bump(&b);
                 }
             }
+        }
+    });
+    // Bots: once a minute, start the first one that is due (one at a time). Their reports go to the Inbox.
+    let sched = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(90));
+        loop {
+            let off = bots::offset();
+            let store = bots::load(&sched.cfg.state);
+            let due = store["bots"].as_object().and_then(|m| {
+                m.iter()
+                    .find(|(_, b)| bots::due(b, bots::now(), off))
+                    .map(|(id, _)| id.clone())
+            });
+            if let Some(id) = due {
+                let _ = start_bot(&sched, &id);
+            }
+            thread::sleep(Duration::from_secs(60));
         }
     });
     // Tell, never install: at most one check a day; the user runs `mindbook update`.
@@ -557,6 +692,74 @@ fn api(app: &Arc<App>, req: &Req) -> io::Result<Reply> {
                 alert(&a, json!({"kind": "answer", "what": title, "path": path, "agent": rec["tool"], "ok": rec["ok"]}));
             })?;
             Reply::Json(started)
+        }
+        // Bots: list, make, change, run now, remove; and the owner's yes or no to a suggestion
+        ("GET", "/api/bots") => Reply::Json(bots_view(app)),
+        ("POST", "/api/bot") => {
+            let b = body()?;
+            let id = b["id"].as_str().unwrap_or("").to_string();
+            if let Some(kind) = b["make"].as_str() {
+                let folders: Vec<String> = b["folders"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(String::from)).collect();
+                let id = bots::make(home, &app.cfg.state, kind, b["name"].as_str().unwrap_or(""), &folders, b["tool"].as_str().unwrap_or(""))?;
+                bump(app);
+                return Ok(Reply::Json(json!({"id": id})));
+            }
+            if b["run"] == true {
+                start_bot(app, &id)?;
+                return Ok(Reply::Json(json!({"started": true})));
+            }
+            bots::change(&app.cfg.state, |v| {
+                if !v["bots"][&id].is_object() {
+                    return Err(io::Error::new(io::ErrorKind::NotFound, "no such bot"));
+                }
+                if b["remove"] == true {
+                    v["bots"].as_object_mut().map(|m| m.remove(&id));
+                    return Ok(());
+                }
+                for k in ["on", "every", "at", "day", "tool"] {
+                    if !b[k].is_null() {
+                        v["bots"][&id][k] = b[k].clone();
+                    }
+                }
+                let bot = &v["bots"][&id];
+                if bots::slot(bot["every"].as_str().unwrap_or(""), bot["at"].as_str().unwrap_or(""), 0, bots::now(), 0).is_none() {
+                    return Err(io::Error::other("schedule: hourly, daily, weekdays or weekly, at HH:MM"));
+                }
+                Ok(())
+            })?;
+            bump(app);
+            Reply::Json(json!({"ok": true}))
+        }
+        ("POST", "/api/suggestion") => {
+            let b = body()?;
+            let n = b["id"].as_u64().unwrap_or(0);
+            let yes = b["approve"] == true;
+            // Take it out of "waiting" first, so two taps (page and phone) never act twice.
+            let s = bots::change(&app.cfg.state, |v| {
+                let s = v["suggestions"].as_array_mut().into_iter().flatten().find(|s| s["id"] == n && s["state"] == "waiting")
+                    .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "already answered"))?;
+                s["state"] = json!(if yes { "doing" } else { "dismissed" });
+                Ok(s.clone())
+            })?;
+            let tool = bots::load(&app.cfg.state)["bots"][s["bot"].as_str().unwrap_or("")]["tool"].as_str().unwrap_or("claude").to_string();
+            let result = if yes {
+                bots::recheck(home, &app.cfg.state, &s).and_then(|_| bots::act(&s, &bots::archive_dir(), &tool))
+            } else {
+                Ok("Dismissed".into())
+            };
+            let (state, text) = match &result {
+                Ok(t) => (if yes { "done" } else { "dismissed" }, t.clone()),
+                Err(e) => ("failed", e.to_string()),
+            };
+            bots::change(&app.cfg.state, |v| {
+                if let Some(s) = v["suggestions"].as_array_mut().into_iter().flatten().find(|s| s["id"] == n) {
+                    s["state"] = json!(state);
+                    s["result"] = json!(text);
+                }
+                Ok(())
+            })?;
+            bump(app);
+            Reply::Json(json!({"state": state, "result": text}))
         }
         // Organizer: what an agent changed, files near it, open to-dos, add-only memory
         ("GET", "/api/changes") => Reply::Json(organize::changes(&organize::inside_home(q(req, "cwd"))?)?),

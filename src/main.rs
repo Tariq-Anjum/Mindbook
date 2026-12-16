@@ -1,6 +1,6 @@
 //! mindbook: the notebook for the owner and the agents.
 use mindbook_lib::{
-    backup,
+    backup, bots,
     config::{self, Config},
     herdr, notes, organize, review, search, server, tasks, update,
 };
@@ -29,6 +29,9 @@ const HELP: &str = "mindbook — notebook for you and your AI agents
   mindbook backup          encrypted (post-quantum) backup, copied to your clouds (rclone)
   mindbook restore FILE [DIR]     unpack a backup into a new folder
   mindbook review FOLDER [TOOL]   AI review of rule changes in FOLDER now (codex by default, read-only)
+  mindbook bots            your bots, when they wake next, and suggestions waiting for your yes
+  mindbook bot NAME        wake a bot now (its report arrives in the Inbox)
+  mindbook bot NAME --facts       print what the bot would look at, without waking its agent
   mindbook url             print the private link for this computer
   mindbook pair            show a QR code that links your phone (needs Tailscale)
   mindbook status          is it running, where, and is there a newer version
@@ -302,6 +305,81 @@ fn run(args: &[String]) -> io::Result<()> {
             })?;
             let rec = rx.recv().map_err(io::Error::other)?;
             writeln!(out, "{}", rec["text"].as_str().unwrap_or(""))?;
+        }
+        Some("bots") => {
+            let v = bots::load(&cfg.state);
+            let list = v["bots"].as_object().cloned().unwrap_or_default();
+            if list.is_empty() {
+                writeln!(out, "No bots yet. Add one in Mindbook: Bots, then +.")?;
+            }
+            for (id, b) in &list {
+                let last = b["runs"]
+                    .as_array()
+                    .and_then(|r| r.last())
+                    .map(|r| r["summary"].as_str().unwrap_or("").to_string())
+                    .unwrap_or_default();
+                writeln!(
+                    out,
+                    "{id}  {}  {} {}{}  {}",
+                    b["name"].as_str().unwrap_or(""),
+                    b["every"].as_str().unwrap_or(""),
+                    b["at"].as_str().unwrap_or(""),
+                    if b["on"] == true { "" } else { " (paused)" },
+                    last
+                )?;
+            }
+            for s in v["suggestions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|s| s["state"] == "waiting")
+            {
+                writeln!(
+                    out,
+                    "  waiting #{} from {}: {} {}  ({})",
+                    s["id"],
+                    s["bot"].as_str().unwrap_or(""),
+                    s["act"].as_str().unwrap_or(""),
+                    s["target"].as_str().unwrap_or(""),
+                    s["why"].as_str().unwrap_or("")
+                )?;
+            }
+        }
+        Some("bot") => {
+            need(1)?;
+            let id = args[1].to_lowercase();
+            if args.get(2).map(String::as_str) == Some("--facts") {
+                // What the bot would see now, without waking its agent: for checking a SOUL.md.
+                let store = bots::load(&cfg.state);
+                let bot = &store["bots"][&id];
+                let soul = fs::read_to_string(cfg.home.join(bots::folder(bot)).join("SOUL.md"))
+                    .map_err(|_| io::Error::other("no such bot"))?;
+                let (facts, _) =
+                    mindbook_lib::collect::facts(bot["kind"].as_str().unwrap_or(""), &soul, 0, &[]);
+                write!(out, "{facts}")?;
+                return Ok(());
+            }
+            if !running(&cfg) {
+                return Err(io::Error::other(
+                    "Mindbook is not running here; start it with: mindbook",
+                ));
+            }
+            let body = serde_json::json!({"id": id, "run": true}).to_string();
+            let mut s = TcpStream::connect(("127.0.0.1", cfg.port))?;
+            write!(
+                s,
+                "POST /api/bot HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                cfg.token()?,
+                body.len()
+            )?;
+            let mut reply = String::new();
+            s.read_to_string(&mut reply)?;
+            let text = reply.split("\r\n\r\n").nth(1).unwrap_or("");
+            if reply.starts_with("HTTP/1.1 200") {
+                writeln!(out, "{id} is awake; its report will arrive in the Inbox.")?;
+            } else {
+                return Err(io::Error::other(text.to_string()));
+            }
         }
         Some("url") => writeln!(out, "{}", cfg.url()?)?,
         Some("pair") => pair(&cfg, &mut out)?,

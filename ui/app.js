@@ -416,6 +416,121 @@ function openRoot(root, path) {
   });
 }
 
+
+// ---------- bots: helpers that wake on a schedule, report to the Inbox and act only after a yes ----------
+const BOT_LOOK = { watcher: "Watches your projects", keeper: "Keeps this computer healthy", tidy: "Tidies your folders", scout: "Reads the news for you", custom: "Your own helper" };
+const BOT_STATE = { idle: "Resting", working: "Working…", needs: "Needs your yes", paused: "Paused" };
+const EVERY = { hourly: "Every hour", daily: "Every day", weekdays: "Weekdays", weekly: "Every week" };
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const ACT = { ARCHIVE: "Archive", TRASH: "Move to bin", AGENT: "Agent job", "RUN-YOURSELF": "You run" };
+let botData = { bots: [], kinds: [], suggestions: [], tools: [] }, botSig = "";
+// One drawing for every bot; the kind adds its tool (radar, gear, broom, magnifier, sparkle). Moves come from app.css.
+function botSvg(kind, state, size) {
+  const extra = {
+    watcher: '<g class="acc radar"><path class="mast" d="M30 40 L20 30"/><path class="dish" d="M22 12a18 18 0 0 0 -12 22z"/><path class="sweep" d="M18 26 L6 14"/></g>',
+    keeper: '<g class="acc gear"><circle cx="60" cy="86" r="7"/><path d="M60 75v4M60 93v4M49 86h4M67 86h4M52 78l3 3M65 91l3 3M52 94l3-3M65 81l3-3"/></g>',
+    tidy: '<g class="acc broom"><path class="stick" d="M96 58 L112 104"/><path class="bristle" d="M104 100l14-4 4 14-14 4z"/><circle class="dust d1" cx="104" cy="112" r="2"/><circle class="dust d2" cx="112" cy="114" r="1.6"/><circle class="dust d3" cx="98" cy="110" r="1.4"/></g>',
+    scout: '<g class="acc glass"><circle cx="98" cy="70" r="9"/><path d="M104 77l8 9"/></g><g class="waves"><path class="w1" d="M50 9a14 14 0 0 1 20 0"/><path class="w2" d="M45 4a21 21 0 0 1 30 0"/></g>',
+    custom: '<g class="acc spark"><path d="M100 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></g>',
+  }[kind] || "";
+  return '<svg class="botsvg k-' + kind + ' s-' + state + '" viewBox="0 0 120 124" width="' + size + '" height="' + size + '" aria-hidden="true">' +
+    '<ellipse class="shadow" cx="60" cy="118" rx="26" ry="4"/>' +
+    '<g class="float">' +
+    '<path class="ant" d="M60 30V18"/><circle class="bulb" cx="60" cy="15" r="5"/>' +
+    '<rect class="head" x="30" y="30" width="60" height="44" rx="16"/>' +
+    '<rect class="visor" x="37" y="40" width="46" height="24" rx="10"/>' +
+    '<g class="eyes"><rect class="eye" x="45" y="46" width="9" height="12" rx="4.5"/><rect class="eye" x="66" y="46" width="9" height="12" rx="4.5"/></g>' +
+    '<path class="lid" d="M45 53h9M66 53h9"/>' +
+    '<rect class="torso" x="40" y="76" width="40" height="26" rx="10"/>' +
+    '<path class="arm l" d="M40 82 Q28 88 30 98"/><path class="arm r" d="M80 82 Q92 88 90 98"/>' +
+    '<circle class="chest" cx="60" cy="89" r="4"/>' + extra + '</g>' +
+    '<g class="zzz"><text x="88" y="30">z</text><text x="96" y="20">z</text></g>' +
+    '<g class="bang"><circle cx="96" cy="26" r="11"/><text x="96" y="31">!</text></g>' +
+    '<g class="think"><circle cx="48" cy="6" r="2.6"/><circle cx="60" cy="4" r="2.6"/><circle cx="72" cy="6" r="2.6"/></g>' +
+    '</svg>';
+}
+function botFace(kind, state, size) { const s = el("span", { className: "botface" }); s.innerHTML = botSvg(kind, state, size); return s; }
+const when = b => (EVERY[b.every] || b.every) + (b.every === "hourly" ? "" : (b.every === "weekly" ? " on " + DAYS[b.day || 0] : "") + " at " + b.at);
+const until = t => { if (!t) return ""; const d = t - Date.now() / 1000; return d < 3600 ? "in " + Math.max(1, Math.round(d / 60)) + " min" : d < 86400 ? "in " + Math.round(d / 3600) + " h" : "in " + Math.round(d / 86400) + " d"; };
+async function loadBots() {
+  botData = await api("bots");
+  const sig = JSON.stringify(botData);
+  const changed = sig !== botSig; botSig = sig;
+  renderBotSide();
+  if (changed && active === "bots") renderBots($("#v-list"));
+}
+function renderBotSide() {
+  const box = $("#bots-side"); if (!box) return;
+  const waiting = botData.suggestions.length;
+  $("#bots-n").textContent = waiting || "";
+  box.replaceChildren(...botData.bots.map(b => el("button", { className: "item", onclick: openBots },
+    botFace(b.kind, b.state, 26), el("span", { className: "t", textContent: b.name }), el("small", { textContent: BOT_STATE[b.state] }))),
+    botData.bots.length ? null : el("button", { className: "item", onclick: openBots }, el("span", { className: "t muted", textContent: "Add a bot…" })));
+}
+function openBots() { openList("bots", "Bots", renderBots); }
+function latestReport(b) {
+  const tag = "-" + b.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-report";
+  return files.filter(f => f.path.startsWith("Inbox/") && f.path.includes(tag)).sort((x, y) => y.mtime - x.mtime)[0];
+}
+function renderBots(box) {
+  const waiting = botData.suggestions;
+  const byBot = id => botData.bots.find(b => b.id === id) || { kind: "custom", name: id };
+  const yes = (s, approve) => post("suggestion", { id: s.id, approve }).then(r => { toast(r.result); loadBots(); }).catch(fail);
+  const sugg = waiting.length ? el("div", { className: "card yes-box" }, el("h3", { textContent: "Waiting for your yes" }),
+    el("p", { className: "muted", textContent: "Nothing happens until you say yes. Binned things can be brought back from the desktop bin." }),
+    el("ul", { className: "plain sugg" }, ...waiting.map(s => {
+      const b = byBot(s.bot);
+      const btns = s.act === "RUN-YOURSELF"
+        ? [el("button", { textContent: "Copy", onclick: () => navigator.clipboard.writeText(s.target).then(() => toast("Copied. Run it in a terminal.")) }), el("button", { className: "primary", textContent: "Done", onclick: () => yes(s, true) }), el("button", { textContent: "No", onclick: () => yes(s, false) })]
+        : [el("button", { className: "primary", textContent: s.act === "AGENT" ? "Start it" : "Yes", onclick: () => yes(s, true) }), el("button", { textContent: "No", onclick: () => yes(s, false) })];
+      return el("li", {}, botFace(b.kind, "needs", 34), el("div", { className: "what" },
+        el("div", {}, el("span", { className: "pill act-" + s.act.toLowerCase() }, ACT[s.act] || s.act), " ", el("code", { textContent: s.target })),
+        el("div", { className: "muted", textContent: b.name + ": " + s.why })), el("div", { className: "btns" }, ...btns));
+    }))) : null;
+  const cards = botData.bots.map(b => {
+    const last = (b.runs || []).at(-1);
+    const rep = latestReport(b);
+    return el("div", { className: "card bot s-" + b.state },
+      el("div", { className: "bot-top" }, botFace(b.kind, b.state, 96),
+        el("div", {}, el("h3", { textContent: b.name }), el("div", { className: "muted", textContent: BOT_LOOK[b.kind] || "" }),
+          el("div", { className: "bot-state" }, el("span", { className: "dot " + ({ working: "working", needs: "blocked", idle: "done", paused: "" })[b.state] }), BOT_STATE[b.state] + (b.waiting ? " (" + b.waiting + ")" : "")),
+          el("div", { className: "muted", textContent: b.on ? when(b) + " · next " + until(b.next) + " · " + b.tool : "Paused · " + when(b) }))),
+      el("p", { className: "last", textContent: last ? "Last time (" + ago(last.at) + " ago): " + (last.summary || (last.ok ? "done" : "did not finish")) : "Not run yet. Wake it to see what it finds." }),
+      el("div", { className: "btns" },
+        el("button", { className: "primary", textContent: "Wake now", disabled: !!botData.working, onclick: () => post("bot", { id: b.id, run: true }).then(() => { toast(b.name + " is working. The report arrives in your Inbox."); loadBots(); }).catch(fail) }),
+        rep ? el("button", { textContent: "Report", onclick: () => openNote(rep.path) }) : null,
+        el("button", { textContent: "Job", title: "Its SOUL.md: job, folders and feeds. Edit it like any note.", onclick: () => openNote(b.folder + "/SOUL.md") }),
+        el("button", { textContent: "Memory", onclick: () => openNote(b.folder + "/MEMORY.md") }),
+        el("button", { textContent: "Schedule", onclick: () => botSchedule(b) }),
+        el("button", { textContent: b.on ? "Pause" : "Resume", onclick: () => post("bot", { id: b.id, on: !b.on }).then(loadBots).catch(fail) }),
+        el("button", { className: "ghost", textContent: "Remove", onclick: () => confirm("Remove " + b.name + "? Its notes (job and memory) stay in Bots/.") && post("bot", { id: b.id, remove: true }).then(loadBots).catch(fail) })));
+  });
+  box.replaceChildren(el("div", { className: "bots-head" }, el("h2", { textContent: "Bots" }), el("button", { className: "primary", textContent: "+ New bot", onclick: newBot })),
+    el("p", { className: "muted", textContent: "Bots look around on their schedule, write a report to your Inbox and suggest what to do. They only read; anything that changes your computer waits for your yes." }),
+    sugg, botData.bots.length ? el("div", { className: "grid bots" }, ...cards) : el("div", { className: "card empty-bots" }, botFace("custom", "idle", 120), el("p", { textContent: "No bots yet. Start with Watcher for your projects, Keeper for this computer, Tidy for old files or Scout for news." }), el("button", { className: "primary", textContent: "+ New bot", onclick: newBot })));
+}
+function newBot() {
+  const kind = el("select", {}, ...botData.kinds.map(k => el("option", { value: k.id, textContent: k.name + " — " + k.blurb })));
+  const face = el("div", { className: "kind-face" });
+  const show = () => face.replaceChildren(botFace(kind.value, "idle", 90));
+  kind.onchange = show; show();
+  const tool = el("select", {}, ...botData.tools.map(t => el("option", { value: t, textContent: t })));
+  dialog("New bot", [["kind", "Kind", kind], ["name", "Name (optional)", el("input", { type: "text", placeholder: "Leave empty for the kind's name" })],
+    ["folders", "Folders it looks at, one per line (Watcher, Tidy, Scout)", el("textarea", { rows: 3, value: tools.home || "~" })], ["tool", "Agent that thinks for it", tool]], async v => {
+    const r = await post("bot", { make: v.kind, name: v.name, folders: v.folders.split("\n").map(s => s.trim()).filter(Boolean), tool: v.tool });
+    toast("Made. It wakes on its schedule; Wake now runs it at once."); await loadFiles(); await loadBots(); return r;
+  }, "Make it");
+  $("#dlg-form").querySelector("h3").after(face);
+}
+function botSchedule(b) {
+  const every = el("select", {}, ...Object.entries(EVERY).map(([k, t]) => el("option", { value: k, textContent: t, selected: k === b.every })));
+  const at = el("input", { type: "time", value: b.at });
+  const day = el("select", {}, ...DAYS.map((d, i) => el("option", { value: i, textContent: d, selected: i === (b.day || 0) })));
+  const tool = el("select", {}, ...botData.tools.map(t => el("option", { value: t, textContent: t, selected: t === b.tool })));
+  dialog("When " + b.name + " wakes", [["every", "How often", every], ["at", "At", at], ["day", "Day (every week)", day], ["tool", "Agent", tool]],
+    v => post("bot", { id: b.id, every: v.every, at: v.at, day: Number(v.day), tool: v.tool }).then(loadBots), "Save");
+}
+
 // ---------- dialogs ----------
 function dialog(title, fields, ok, okLabel) {
   const f = $("#dlg-form");
@@ -470,11 +585,12 @@ async function events(now) {
   const list = await api("events?since=" + seq); seq = now;
   if (firstEvents) { firstEvents = false; return; }   // only alerts that happen while the page is open
   for (const e of list) {
-    const msg = e.kind === "needs-you" ? e.agent + " needs you: " + e.what : e.kind === "answer" ? "Answer ready: " + e.what : e.agent + " finished: " + e.what;
+    const msg = e.bot ? e.what : e.kind === "needs-you" ? e.agent + " needs you: " + e.what : e.kind === "answer" ? "Answer ready: " + e.what : e.agent + " finished: " + e.what;
     toast(msg);
     if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("Mindbook", { body: msg, tag: String(e.seq) });
   }
   loadFiles().catch(e => console.warn("notes not reloaded:", e));
+  loadBots().catch(e => console.warn("bots not reloaded:", e));
 }
 document.addEventListener("click", () => { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); }, { once: true });
 
@@ -483,7 +599,9 @@ async function boot() {
     [tools] = await Promise.all([api("tools"), loadFiles(), loadRoots()]);
   } catch (e) { fail(e); }
   await refresh();
+  loadBots().catch(e => console.warn("bots not loaded:", e));
   activate("home");
+  setInterval(() => { if (!document.hidden) loadBots().catch(e => console.warn("bots not reloaded:", e)); }, 5000);
   setInterval(() => { if (!document.hidden) refresh(); }, 2000);
   setInterval(() => { const it = items.find(i => i.id === active); if (!document.hidden && it && it.kind === "term") renderPanes(); }, 700);
 }

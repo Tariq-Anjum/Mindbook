@@ -73,7 +73,9 @@ public final class Main extends Activity {
     private TextView state, screen;
     private ScrollView screenScroll;
     private LinearLayout chips;
-    private final Runnable save = this::saveNote, poll = this::pollPane, tick = this::loadTerm;
+    private final Runnable save = this::saveNote, poll = this::pollPane, tick = this::loadTerm, botTick = this::loadBots;
+    private JSONObject botsData;               // bots, kinds and suggestions from the computer
+    private String botsSig = "";
     private int barTop, barBottom;
     private String lastScreen = "";
 
@@ -139,8 +141,8 @@ public final class Main extends Activity {
         nav.removeAllViews();
         nav.setBackgroundColor(SURFACE);
         nav.setElevation(dp(4));
-        String[][] items = {{"agents", "Agents"}, {"notes", "Notes"}, {"inbox", "Inbox"}, {"settings", "More"}};
-        int[] icons = {R.drawable.ic_agents, R.drawable.ic_notes, R.drawable.ic_inbox, R.drawable.ic_more};
+        String[][] items = {{"agents", "Agents"}, {"bots", "Bots"}, {"notes", "Notes"}, {"inbox", "Inbox"}, {"settings", "More"}};
+        int[] icons = {R.drawable.ic_agents, R.drawable.ic_bots, R.drawable.ic_notes, R.drawable.ic_inbox, R.drawable.ic_more};
         for (int i = 0; i < items.length; i++) {
             LinearLayout b = new LinearLayout(this);
             b.setOrientation(LinearLayout.VERTICAL);
@@ -200,6 +202,7 @@ public final class Main extends Activity {
             catch (Exception e) { toast("Could not save: " + e.getMessage()); }
         } else if (i.getStringExtra("open") != null) openNote(i.getStringExtra("open"));
         else if (i.getStringExtra("pane") != null && !i.getStringExtra("pane").isEmpty()) openPane(i.getStringExtra("pane"), "");
+        else if ("bots".equals(i.getStringExtra("view"))) show("bots");
         setIntent(new Intent());
     }
 
@@ -214,10 +217,11 @@ public final class Main extends Activity {
         syncSoon();
         loadTerm();
         if (view.equals("pane")) pollPane();
+        if (view.equals("bots")) loadBots();
         if (Update.due()) checkUpdate(false);
     }
 
-    @Override protected void onPause() { super.onPause(); saveNote(); shown = null; ui.removeCallbacks(poll); ui.removeCallbacks(tick); }
+    @Override protected void onPause() { super.onPause(); saveNote(); shown = null; ui.removeCallbacks(poll); ui.removeCallbacks(tick); ui.removeCallbacks(botTick); }
 
     private void checkUpdate(boolean byHand) {
         io.execute(() -> {
@@ -484,6 +488,7 @@ public final class Main extends Activity {
 
     void show(String v) {
         if (!v.equals("pane")) ui.removeCallbacks(poll);
+        if (!v.equals("bots")) ui.removeCallbacks(botTick);
         view = v;
         markNav();
         switch (v) {
@@ -493,6 +498,7 @@ public final class Main extends Activity {
             case "inbox": inbox(); break;
             case "settings": settings(); break;
             case "pane": paneScreen(); break;
+            case "bots": bots(); loadBots(); break;
             default: agents();
         }
     }
@@ -1251,6 +1257,273 @@ public final class Main extends Activity {
             if (state != null) state.setText("Saved · " + note);
             syncSoon();
         } catch (Exception e) { toast("Not saved: " + why(e)); }
+    }
+
+    // ---------- bots ----------
+    private static final String[] EVERY = {"hourly", "daily", "weekdays", "weekly"};
+    private static final String[] EVERY_NAMES = {"Every hour", "Every day", "Weekdays", "Every week"};
+    private static final String[] DAYS = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+
+    /** Bots from the computer every few seconds while the Bots screen is open; redrawn only when something changed. */
+    private void loadBots() {
+        ui.removeCallbacks(botTick);
+        Sync s = Sync.of(this);
+        if (s == null) return;
+        io.execute(() -> {
+            JSONObject got = null;
+            try { got = new JSONObject(s.get("/api/bots")); } catch (Exception ignored) { }
+            JSONObject g = got;
+            ui.post(() -> {
+                if (!view.equals("bots")) return;
+                String sig = g == null ? "" : g.toString();
+                if (g != null && !sig.equals(botsSig)) { botsData = g; botsSig = sig; bots(); }
+                ui.postDelayed(botTick, 4000);
+            });
+        });
+    }
+
+    private static String botState(String s) {
+        switch (s) { case "working": return "Working…"; case "needs": return "Needs your yes"; case "paused": return "Paused"; default: return "Resting"; }
+    }
+
+    private static String when(JSONObject b) {
+        String every = b.optString("every");
+        int i = java.util.Arrays.asList(EVERY).indexOf(every);
+        String w = i < 0 ? every : EVERY_NAMES[i];
+        if (every.equals("hourly")) return w;
+        return w + (every.equals("weekly") ? " on " + DAYS[b.optInt("day") % 7] : "") + " at " + b.optString("at");
+    }
+
+    private static String until(long t) {
+        long d = t - System.currentTimeMillis() / 1000;
+        if (t == 0) return "";
+        return d < 3600 ? "in " + Math.max(1, d / 60) + " min" : d < 86400 ? "in " + Math.round(d / 3600.0) + " h" : "in " + Math.round(d / 86400.0) + " d";
+    }
+
+    private BotView face(String kind, String state, int size) {
+        BotView v = new BotView(this);
+        v.set(kind, state);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
+        return v;
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(dp(12), dp(10), dp(12), 0);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private LinearLayout flow() {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setPadding(0, dp(8), 0, 0);
+        return r;
+    }
+
+    private void addBtn(LinearLayout row, String label, boolean primary, View.OnClickListener click) {
+        TextView b = button(label, primary, click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = dp(8);
+        row.addView(b, lp);
+    }
+
+    private void bots() {
+        TextView add = button("+ New", true, x -> newBot());
+        LinearLayout list = screen("Bots", null, null, add);
+        if (Sync.of(this) == null) { list.addView(padded(text("Link this phone to your computer first (More).", 15, MUTED, false))); return; }
+        if (botsData == null) { list.addView(padded(text("Looking for your bots…", 15, MUTED, false))); return; }
+        TextView intro = text("Bots look around on their schedule, write a report to your Inbox and suggest what to do. Nothing changes until you say yes.", 13, MUTED, false);
+        intro.setPadding(dp(16), 0, dp(16), dp(4));
+        list.addView(intro);
+        JSONArray sugg = botsData.optJSONArray("suggestions"), bots = botsData.optJSONArray("bots");
+        java.util.Map<String, JSONObject> byId = new java.util.HashMap<>();
+        for (int i = 0; bots != null && i < bots.length(); i++) byId.put(bots.optJSONObject(i).optString("id"), bots.optJSONObject(i));
+        if (sugg != null && sugg.length() > 0) {
+            list.addView(header("Waiting for your yes (" + sugg.length() + ")"));
+            for (int i = 0; i < sugg.length(); i++) list.addView(suggestion(sugg.optJSONObject(i), byId.get(sugg.optJSONObject(i).optString("bot"))));
+        }
+        list.addView(header("Your bots"));
+        for (int i = 0; bots != null && i < bots.length(); i++) list.addView(botCard(bots.optJSONObject(i)));
+        if (bots == null || bots.length() == 0) {
+            LinearLayout c = card();
+            c.setGravity(Gravity.CENTER_HORIZONTAL);
+            c.setBackground(box(SURFACE, 16, LINE));
+            c.addView(face("custom", "idle", 110));
+            TextView t = text("No bots yet. Start with Watcher for your projects, Keeper for the computer, Tidy for old files or Scout for news.", 15, TEXT, false);
+            t.setGravity(Gravity.CENTER);
+            c.addView(t);
+            LinearLayout r = flow(); r.setGravity(Gravity.CENTER); addBtn(r, "+ New bot", true, x -> newBot()); c.addView(r);
+            list.addView(c);
+        }
+    }
+
+    private View botCard(JSONObject b) {
+        String st = b.optString("state");
+        LinearLayout c = card();
+        c.setBackground(box(SURFACE, 16, st.equals("needs") ? BLOCKED : st.equals("working") ? WORKING : LINE));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(face(b.optString("kind"), st, 84));
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(12), 0, 0, 0);
+        info.addView(text(b.optString("name"), 18, TEXT, true));
+        LinearLayout sr = new LinearLayout(this);
+        sr.setGravity(Gravity.CENTER_VERTICAL);
+        sr.addView(dot(st.equals("working") ? "working" : st.equals("needs") ? "blocked" : st.equals("idle") ? "done" : "idle"));
+        TextView stt = text("  " + botState(st) + (b.optInt("waiting") > 0 ? " (" + b.optInt("waiting") + ")" : ""), 14, TEXT, true);
+        sr.addView(stt);
+        info.addView(sr);
+        info.addView(text(b.optBoolean("on") ? when(b) + " · next " + until(b.optLong("next")) : "Paused · " + when(b), 13, MUTED, false));
+        top.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        c.addView(top);
+        JSONArray runs = b.optJSONArray("runs");
+        JSONObject last = runs != null && runs.length() > 0 ? runs.optJSONObject(runs.length() - 1) : null;
+        TextView lt = text(last == null ? "Not run yet. Wake it to see what it finds."
+                : "Last time (" + DateUtils.getRelativeTimeSpanString(last.optLong("at") * 1000) + "): " + last.optString("summary"), 14, TEXT, false);
+        lt.setPadding(0, dp(8), 0, 0);
+        c.addView(lt);
+        String folder = b.optString("folder"), id = b.optString("id");
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout r = flow();
+        addBtn(r, "Wake now", true, x -> botCall(jo("id", id, "run", true), b.optString("name") + " is working. Its report arrives in your Inbox."));
+        Store.Note rep = latestReport(b.optString("name"));
+        if (rep != null) addBtn(r, "Report", false, x -> openNote(rep.path));
+        addBtn(r, "Job", false, x -> openNote(folder + "/SOUL.md"));
+        addBtn(r, "Memory", false, x -> openNote(folder + "/MEMORY.md"));
+        addBtn(r, "When", false, x -> botSchedule(b));
+        addBtn(r, b.optBoolean("on") ? "Pause" : "Resume", false, x -> botCall(jo("id", id, "on", !b.optBoolean("on")), null));
+        addBtn(r, "Remove", false, x -> dialog().setTitle("Remove " + b.optString("name") + "?").setMessage("Its notes (job and memory) stay in Bots.")
+                .setNegativeButton("Keep", null).setPositiveButton("Remove", (d, w) -> botCall(jo("id", id, "remove", true), null)).show());
+        hs.addView(r);
+        c.addView(hs);
+        return c;
+    }
+
+    private Store.Note latestReport(String name) {
+        String tag = "-" + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-") + "-report";
+        Store.Note best = null;
+        for (Store.Note n : all()) if (n.path.startsWith("Inbox/") && n.path.contains(tag) && (best == null || n.mtime > best.mtime)) best = n;
+        return best;
+    }
+
+    private View suggestion(JSONObject s, JSONObject b) {
+        String act = s.optString("act");
+        LinearLayout c = card();
+        c.setBackground(box(SURFACE, 14, BLOCKED));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(face(b == null ? "custom" : b.optString("kind"), "needs", 44));
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(10), 0, 0, 0);
+        String label = act.equals("TRASH") ? "Move to bin" : act.equals("ARCHIVE") ? "Archive" : act.equals("AGENT") ? "Agent job" : "You run";
+        info.addView(text(label + " · " + (b == null ? s.optString("bot") : b.optString("name")), 13, MUTED, true));
+        TextView target = text(s.optString("target"), 14, TEXT, true);
+        target.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        info.addView(target);
+        top.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        c.addView(top);
+        TextView why = text(s.optString("why"), 14, TEXT, false);
+        why.setPadding(0, dp(6), 0, 0);
+        c.addView(why);
+        LinearLayout r = flow();
+        long id = s.optLong("id");
+        if (act.equals("RUN-YOURSELF")) {
+            addBtn(r, "Copy", false, x -> {
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("command", s.optString("target")));
+                toast("Copied. Run it in a terminal on the computer.");
+            });
+            addBtn(r, "Done", true, x -> answer(id, true));
+        } else {
+            addBtn(r, act.equals("AGENT") ? "Start it" : "Yes", true, x -> {
+                if (act.equals("AGENT")) { answer(id, true); return; }
+                dialog().setTitle(label + "?").setMessage(s.optString("target") + "\n\nIt goes to the computer's bin, so it can be brought back.")
+                        .setNegativeButton("Not now", null).setPositiveButton("Yes", (d, w) -> answer(id, true)).show();
+            });
+        }
+        addBtn(r, "No", false, x -> answer(id, false));
+        c.addView(r);
+        return c;
+    }
+
+    private static JSONObject jo(Object... kv) {
+        JSONObject o = new JSONObject();
+        try { for (int i = 0; i + 1 < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); } catch (Exception ignored) { }
+        return o;
+    }
+
+    private void answer(long id, boolean yes) {
+        call("/api/suggestion", jo("id", id, "approve", yes), r -> {
+            try { toast(new JSONObject(r).optString("result")); } catch (Exception e) { toast(why(e)); }
+            botsSig = ""; loadBots();
+        });
+    }
+
+    private void botCall(JSONObject body, String done) {
+        call("/api/bot", body, r -> { if (done != null) toast(done); botsSig = ""; loadBots(); });
+    }
+
+    private void newBot() {
+        if (botsData == null) { toast("Still looking for your computer…"); return; }
+        LinearLayout f = form();
+        JSONArray kinds = botsData.optJSONArray("kinds");
+        List<String> names = new ArrayList<>(), ids = new ArrayList<>();
+        for (int i = 0; kinds != null && i < kinds.length(); i++) { names.add(kinds.optJSONObject(i).optString("name")); ids.add(kinds.optJSONObject(i).optString("id")); }
+        Spinner kind = spinner(names);
+        BotView preview = face(ids.isEmpty() ? "custom" : ids.get(0), "idle", 96);
+        TextView blurb = text("", 13, MUTED, false);
+        kind.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> a, View v, int pos, long l) {
+                preview.set(ids.get(pos), "idle");
+                blurb.setText(kinds.optJSONObject(pos).optString("blurb"));
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> a) { }
+        });
+        LinearLayout pv = new LinearLayout(this);
+        pv.setGravity(Gravity.CENTER);
+        pv.addView(preview);
+        f.addView(pv);
+        f.addView(text("Kind", 12, MUTED, false)); f.addView(kind); f.addView(blurb);
+        EditText name = field("Name (optional)", "", false);
+        EditText folders = field("Folders it looks at, one per line", "~", true);
+        List<String> tools = strings(botsData.optJSONArray("tools"));
+        Spinner tool = spinner(tools);
+        f.addView(name); f.addView(folders);
+        f.addView(text("Agent that thinks for it", 12, MUTED, false)); f.addView(tool);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(f);
+        dialog().setTitle("New bot").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Make it", (d, w) -> {
+            JSONArray dirs = new JSONArray();
+            for (String line : folders.getText().toString().split("\n")) if (!line.trim().isEmpty()) dirs.put(line.trim());
+            botCall(jo("make", ids.get(kind.getSelectedItemPosition()), "name", name.getText().toString(), "folders", dirs,
+                    "tool", tools.isEmpty() ? "" : tools.get(tool.getSelectedItemPosition())), "Made. Wake now runs it at once.");
+            syncSoon();
+        }).show();
+    }
+
+    private void botSchedule(JSONObject b) {
+        LinearLayout f = form();
+        Spinner every = spinner(java.util.Arrays.asList(EVERY_NAMES));
+        every.setSelection(Math.max(0, java.util.Arrays.asList(EVERY).indexOf(b.optString("every"))));
+        EditText at = field("Time, like 08:00", b.optString("at"), false);
+        Spinner day = spinner(java.util.Arrays.asList(DAYS));
+        day.setSelection(b.optInt("day") % 7);
+        List<String> tools = strings(botsData.optJSONArray("tools"));
+        Spinner tool = spinner(tools);
+        tool.setSelection(Math.max(0, tools.indexOf(b.optString("tool"))));
+        f.addView(text("How often", 12, MUTED, false)); f.addView(every);
+        f.addView(text("At", 12, MUTED, false)); f.addView(at);
+        f.addView(text("Day (every week)", 12, MUTED, false)); f.addView(day);
+        f.addView(text("Agent", 12, MUTED, false)); f.addView(tool);
+        dialog().setTitle("When " + b.optString("name") + " wakes").setView(f).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) ->
+                botCall(jo("id", b.optString("id"), "every", EVERY[every.getSelectedItemPosition()], "at", at.getText().toString().trim(),
+                        "day", day.getSelectedItemPosition(), "tool", tools.isEmpty() ? b.optString("tool") : tools.get(tool.getSelectedItemPosition())), "Saved")).show();
     }
 
     // ---------- inbox ----------

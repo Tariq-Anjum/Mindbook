@@ -35,6 +35,7 @@ mindbook backup                  # encrypted (age, post-quantum) backup, copied 
 mindbook restore FILE [DIR]      # unpack a backup into a new folder
 mindbook review FOLDER [TOOL]    # read-only AI review of rule changes in a git folder
 mindbook update                  # newest release; rolls back if it fails
+mindbook bots | bot NAME [--facts]  # list bots and waiting suggestions; wake one (or only show its facts)
 ```
 
-Notes are plain Markdown in `~/Mindbook`. `Memory/` is add-only; `Jobs/` holds finished agent sessions; `Inbox/` holds messages and answers. The backup key is `~/.local/state/mindbook/backup-key.txt`: never print or upload it; tell the person to keep a copy safe. Extra read-only folders: lines `name=/path` in `~/.config/mindbook/roots`.
+Notes are plain Markdown in `~/Mindbook`. `Memory/` is add-only; `Jobs/` holds finished agent sessions; `Inbox/` holds messages and answers. The backup key is `~/.local/state/mindbook/backup-key.txt`: never print or upload it; tell the person to keep a copy safe. Extra read-only folders: lines `name=/path` in `~/.config/mindbook/roots`. Bot suggestions act only after the person says yes in the app; never approve them yourself.

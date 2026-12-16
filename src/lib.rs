@@ -1,4 +1,6 @@
 pub mod backup;
+pub mod bots;
+pub mod collect;
 pub mod config;
 pub mod herdr;
 pub mod notes;
