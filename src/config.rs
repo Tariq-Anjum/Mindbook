@@ -88,6 +88,41 @@ impl Config {
     }
 }
 
+/// Is a program installed (on PATH)?
+/// Agent CLIs often install into their own folders (~/.pi/agent/bin, ~/.opencode/bin …), which a login service's
+/// PATH lacks. Adds the ones that exist. Call once at start, before any thread.
+pub fn widen_path() {
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return;
+    };
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    for extra in [
+        ".local/bin",
+        ".cargo/bin",
+        ".pi/agent/bin",
+        ".opencode/bin",
+        ".bun/bin",
+        ".npm-global/bin",
+        ".deno/bin",
+    ] {
+        let d = home.join(extra);
+        if d.is_dir() && !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    if let Ok(p) = std::env::join_paths(dirs) {
+        // SAFETY: called first thing in main, before any other thread exists.
+        unsafe { std::env::set_var("PATH", p) };
+    }
+}
+
+pub fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+}
+
 /// This computer's Tailscale IPv4 address, if Tailscale is installed and connected.
 pub fn tailscale_ip() -> Option<String> {
     let out = std::process::Command::new("tailscale")

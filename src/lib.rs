@@ -1,7 +1,11 @@
-pub mod agents;
+pub mod backup;
 pub mod config;
+pub mod herdr;
 pub mod notes;
+pub mod organize;
 pub mod recovery;
+pub mod review;
 pub mod search;
 pub mod server;
+pub mod tasks;
 pub mod update;

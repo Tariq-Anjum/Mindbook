@@ -35,6 +35,9 @@ fn run(
     if roots.is_empty() || hits.len() >= limit {
         return Ok(());
     }
+    if !crate::config::on_path("rg") {
+        return plain_search(q, roots, limit, hits);
+    }
     let mut child = Command::new("rg")
         .args([
             "-o",
@@ -93,6 +96,74 @@ fn run(
     }
     let _ = child.kill(); // shortcut: stop early once we have enough; results are then not ranked, only first found.
     child.wait()?;
+    Ok(())
+}
+
+/// Without ripgrep (a fresh computer): a plain walk over text files, words in order, case ignored. Slower, same results shape.
+fn plain_search(
+    q: &str,
+    roots: &[(String, PathBuf)],
+    limit: usize,
+    hits: &mut Vec<Value>,
+) -> io::Result<()> {
+    let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
+    let found = |l: &str| {
+        let l = l.to_lowercase();
+        let mut at = 0;
+        words.iter().all(|w| {
+            l[at..]
+                .find(w.as_str())
+                .map(|i| at += i + w.len())
+                .is_some()
+        })
+    };
+    for (root, base) in roots {
+        let mut stack = vec![base.clone()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in entries.flatten() {
+                let p = e.path();
+                let name = e.file_name().to_string_lossy().into_owned();
+                if name.starts_with('.') || name.ends_with(".db") || name.contains(".sqlite") {
+                    continue;
+                }
+                let Ok(meta) = e.metadata() else { continue };
+                if meta.is_dir() {
+                    stack.push(p);
+                    continue;
+                }
+                if meta.len() > 64 << 20 {
+                    continue;
+                }
+                let Ok(f) = std::fs::File::open(&p) else {
+                    continue;
+                };
+                let mut in_file = 0;
+                for (n, line) in BufReader::new(f).lines().enumerate() {
+                    let Ok(line) = line else { break }; // not text
+                    if !found(&line) {
+                        continue;
+                    }
+                    let text: String = line.trim().chars().take(200).collect();
+                    let rel = p
+                        .strip_prefix(base)
+                        .unwrap_or(&p)
+                        .to_string_lossy()
+                        .into_owned();
+                    hits.push(json!({"root": root, "path": rel, "line": n + 1, "text": text}));
+                    in_file += 1;
+                    if hits.len() >= limit {
+                        return Ok(());
+                    }
+                    if in_file == 3 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
     Ok(())
 }
 
@@ -184,6 +255,29 @@ pub fn read(roots: &[(String, PathBuf)], root: &str, path: &str) -> io::Result<V
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn plain_search_matches_words_in_order_without_ripgrep() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir(home.path().join(".trash")).unwrap();
+        std::fs::write(
+            home.path().join("a.md"),
+            "one\nThe Mindbook   PLAN is here\n",
+        )
+        .unwrap();
+        std::fs::write(home.path().join(".trash/b.md"), "mindbook plan").unwrap();
+        let mut hits = vec![];
+        super::plain_search(
+            "mindbook plan",
+            &[("notes".into(), home.path().to_path_buf())],
+            10,
+            &mut hits,
+        )
+        .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0]["line"], 2);
+        assert_eq!(hits[0]["path"], "a.md");
+    }
+
     #[test]
     fn finds_words_across_spacing_and_skips_trash() {
         let home = tempfile::tempdir().unwrap();

@@ -1,5 +1,5 @@
 //! A small HTTP server for the browser page and the phone app. Loopback, or a Tailscale address; every API call needs the token.
-use crate::{agents, config::Config, notes, search};
+use crate::{config::Config, herdr, notes, organize, search, tasks};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -47,6 +47,42 @@ struct App {
     writing: Mutex<()>,
     /// A newer release on GitHub, if the daily check found one.
     update: Mutex<Option<String>>,
+    /// The latest Herdr picture (refreshed every 2 s by the watcher) and the alerts made from its changes.
+    term: Mutex<Value>,
+    watch: Mutex<herdr::Watch>,
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// A day since the newest backup (or none yet).
+fn backup_due(state: &std::path::Path) -> bool {
+    let newest = fs::read_dir(state.join("backups"))
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok()?.metadata().ok()?.modified().ok())
+        .max();
+    newest.is_none_or(|t| {
+        t.elapsed()
+            .is_ok_and(|d| d > Duration::from_secs(23 * 3600))
+    })
+}
+
+/// Record an alert (agent finished, needs you, task answered) for the phone and the page.
+fn alert(app: &App, mut e: Value) {
+    let mut w = app.watch.lock().unwrap();
+    w.seq += 1;
+    e["seq"] = json!(w.seq);
+    e["at"] = json!(now_secs());
+    w.events.push_back(e);
+    if w.events.len() > 100 {
+        w.events.pop_front();
+    }
+    drop(w);
+    bump(app);
 }
 
 /// Loopback, Tailscale IPv4 (100.64.0.0/10) or Tailscale IPv6 (fd7a:115c:a1e0::/48). Never a LAN or public address.
@@ -66,6 +102,110 @@ pub fn serve(cfg: Config, extra: &[String]) -> io::Result<()> {
         changed: Condvar::new(),
         writing: Mutex::new(()),
         update: Mutex::new(None),
+        term: Mutex::new(Value::Null),
+        watch: Mutex::new(herdr::Watch::default()),
+    });
+    // Watch Herdr: keeps the picture fresh for every screen and turns state changes into alerts. Costs ~2 ms per look.
+    if crate::config::on_path("herdr") {
+        let w = app.clone();
+        thread::spawn(move || {
+            loop {
+                if let Ok(snap) = herdr::snapshot() {
+                    let added = w.watch.lock().unwrap().update(&snap, now_secs());
+                    *w.term.lock().unwrap() = snap;
+                    if added {
+                        bump(&w);
+                    }
+                }
+                thread::sleep(Duration::from_secs(2));
+            }
+        });
+    }
+    // Policy review: listed folders are looked at every 10 minutes; a settled change gets one read-only review.
+    let rv = app.clone();
+    thread::spawn(move || {
+        let conf = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+            .join(".config/mindbook/review");
+        let mut seen: HashMap<std::path::PathBuf, String> = HashMap::new();
+        loop {
+            let every = std::env::var("MINDBOOK_REVIEW_SECS")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(600);
+            thread::sleep(Duration::from_secs(every));
+            let mut state = crate::review::load(&rv.cfg.state);
+            for (dir, tool) in crate::review::watched(&conf) {
+                let key = dir.display().to_string();
+                let fp = crate::review::fingerprint(&dir);
+                let head = fp.split(' ').next().unwrap_or("").to_string();
+                if state[&key].is_null() {
+                    state[&key] = json!({"fp": fp, "head": head}); // first look: where it stands now
+                } else if let Some(change) = crate::review::decide(
+                    &state[&key],
+                    seen.get(&dir).map(String::as_str),
+                    &fp,
+                    &dir,
+                ) {
+                    state[&key] = json!({"fp": fp, "head": head});
+                    let (a, name) = (
+                        rv.clone(),
+                        dir.file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                    );
+                    let prompt = format!("{}{change}", crate::review::PROMPT);
+                    let _ = tasks::start(&tool, &dir, &prompt, move |rec| {
+                        let title = format!("Policy review: {name}");
+                        let path = notes::add(
+                            &a.cfg.home,
+                            "Inbox",
+                            &title,
+                            rec["text"].as_str().unwrap_or(""),
+                        )
+                        .unwrap_or_default();
+                        alert(
+                            &a,
+                            json!({"kind": "answer", "what": title, "path": path, "agent": rec["tool"], "ok": rec["ok"]}),
+                        );
+                    });
+                }
+                seen.insert(dir, fp);
+            }
+            let _ = crate::review::save(&rv.cfg.state, &state);
+        }
+    });
+    // Daily encrypted backup, only once the owner listed clouds in ~/.config/mindbook/backup. Failures go to the Inbox.
+    let b = app.clone();
+    thread::spawn(move || {
+        let conf = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+            .join(".config/mindbook/backup");
+        loop {
+            thread::sleep(Duration::from_secs(15 * 60));
+            if crate::backup::remotes(&conf).is_empty() || !backup_due(&b.cfg.state) {
+                continue;
+            }
+            match crate::backup::run(&b.cfg.home, &b.cfg.state, &conf) {
+                Ok(r) if r.failed.is_empty() => {}
+                Ok(r) => {
+                    let why: Vec<String> = r
+                        .failed
+                        .iter()
+                        .map(|(c, w)| format!("- {c}: {w}"))
+                        .collect();
+                    let _ = notes::add(
+                        &b.cfg.home,
+                        "Inbox",
+                        "Backup not copied everywhere",
+                        &why.join("\n"),
+                    );
+                    bump(&b);
+                }
+                Err(e) => {
+                    let _ = notes::add(&b.cfg.home, "Inbox", "Backup failed", &e.to_string());
+                    bump(&b);
+                }
+            }
+        }
     });
     // Tell, never install: at most one check a day; the user runs `mindbook update`.
     let checker = app.clone();
@@ -231,7 +371,7 @@ fn same(a: &str, b: &str) -> bool {
             == 0
 }
 
-fn handle(app: &App, stream: TcpStream) -> io::Result<()> {
+fn handle(app: &Arc<App>, stream: TcpStream) -> io::Result<()> {
     let req = read_req(&stream)?;
     if let Some((_, kind, body)) = PAGE.iter().find(|(p, _, _)| *p == req.path) {
         return reply(&stream, 200, kind, body.as_bytes());
@@ -300,7 +440,7 @@ fn q<'a>(req: &'a Req, k: &str) -> &'a str {
     req.query.get(k).map_or("", String::as_str)
 }
 
-fn api(app: &App, req: &Req) -> io::Result<Reply> {
+fn api(app: &Arc<App>, req: &Req) -> io::Result<Reply> {
     let home = &app.cfg.home;
     let body =
         || -> io::Result<Value> { serde_json::from_slice(&req.body).map_err(io::Error::other) };
@@ -314,6 +454,9 @@ fn api(app: &App, req: &Req) -> io::Result<Reply> {
             notes::list(home)?.iter().map(|e| json!({"path": e.path, "title": e.title, "size": e.size, "mtime": e.mtime, "sha": e.sha})).collect(),
         ),
         ("GET", "/api/file") => Reply::Raw(fs::read(notes::resolve(home, q(req, "path"))?)?),
+        ("PUT" | "DELETE", "/api/file") if organize::add_only(q(req, "path")) && !(req.method == "PUT" && q(req, "base").is_empty()) => {
+            return Err(io::Error::other("Memory is add-only: write a new memory instead of changing or deleting one"));
+        }
         ("PUT", "/api/file") => {
             let _one = app.writing.lock().unwrap();
             let saved = notes::write(home, q(req, "path"), &req.body, q(req, "base"))?;
@@ -343,12 +486,95 @@ fn api(app: &App, req: &Req) -> io::Result<Reply> {
         }
         ("GET", "/api/tree") => Reply::Json(Value::Array(search::tree(&app.cfg.roots, q(req, "root"), q(req, "path"))?)),
         ("GET", "/api/read") => Reply::Raw(search::read(&app.cfg.roots, q(req, "root"), q(req, "path"))?),
-        ("GET", "/api/agents") => Reply::Json(agents::list()?),
-        ("GET", "/api/agent") => Reply::Raw(agents::read(q(req, "pane"))?.into_bytes()),
+        // Terminals and agents (Herdr)
+        ("GET", "/api/term") => {
+            let mut t = app.term.lock().unwrap().clone();
+            if t.is_null() {
+                t = herdr::snapshot()?;
+            }
+            t["seq"] = json!(app.watch.lock().unwrap().seq);
+            Reply::Json(t)
+        }
+        ("GET", "/api/pane") => {
+            let lines = q(req, "lines").parse().unwrap_or(200);
+            Reply::Raw(herdr::read(q(req, "id"), lines, q(req, "ansi") == "1")?.into_bytes())
+        }
+        ("POST", "/api/keys") => {
+            let b = body()?;
+            let keys: Vec<&str> = b["keys"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            herdr::keys(b["pane"].as_str().unwrap_or(""), &keys)?;
+            Reply::Json(json!({"ok": true}))
+        }
+        ("POST", "/api/type") => {
+            let b = body()?;
+            herdr::type_text(b["pane"].as_str().unwrap_or(""), b["text"].as_str().unwrap_or(""), b["enter"].as_bool().unwrap_or(true))?;
+            Reply::Json(json!({"ok": true}))
+        }
+        ("POST", "/api/start") => {
+            let b = body()?;
+            let s = |k: &str| b[k].as_str().unwrap_or("").to_string();
+            let cwd = organize::inside_home(&s("cwd"))?;
+            Reply::Json(herdr::start(&s("space"), &cwd.to_string_lossy(), &s("kind"), &s("label"), &s("prompt"))?)
+        }
+        ("POST", "/api/close") => {
+            herdr::close_tab(body()?["tab"].as_str().unwrap_or(""))?;
+            Reply::Json(json!({"ok": true}))
+        }
+        ("POST", "/api/finish") => {
+            // Job lifecycle: keep the agent's last screen as a note in Jobs/, then close its tab.
+            let b = body()?;
+            let (pane, tab) = (b["pane"].as_str().unwrap_or(""), b["tab"].as_str().unwrap_or(""));
+            let text = herdr::transcript(&tasks::plain(&herdr::read(pane, 400, false)?));
+            let title = b["title"].as_str().filter(|t| !t.trim().is_empty()).unwrap_or("Finished job");
+            let path = notes::add(home, "Jobs", title, &format!("~~~text
+{}
+~~~
+", text.trim_end()))?;
+            if b["close"].as_bool().unwrap_or(true) {
+                herdr::close_tab(tab)?;
+            }
+            bump(app);
+            Reply::Json(json!({"path": path}))
+        }
+        // Phones on 0.3 answer agents and list them through the old calls.
         ("POST", "/api/agent") => {
             let b = body()?;
-            agents::send(b["pane"].as_str().unwrap_or(""), b["text"].as_str().unwrap_or(""))?;
+            herdr::type_text(b["pane"].as_str().unwrap_or(""), b["text"].as_str().unwrap_or(""), true)?;
             Reply::Json(json!({"ok": true}))
+        }
+        ("GET", "/api/events") => Reply::Json(Value::Array(app.watch.lock().unwrap().since(q(req, "since").parse().unwrap_or(0)))),
+        ("GET", "/api/tools") => Reply::Json(json!({
+            "tasks": tasks::available(), "agents": herdr::KINDS.iter().filter(|k| crate::config::on_path(k)).collect::<Vec<_>>(),
+            "home": std::env::var("HOME").unwrap_or_default(),
+        })),
+        ("POST", "/api/task") => {
+            let b = body()?;
+            let cwd = organize::inside_home(b["cwd"].as_str().unwrap_or("~"))?;
+            let a = app.clone();
+            let started = tasks::start(b["tool"].as_str().unwrap_or(""), &cwd, b["prompt"].as_str().unwrap_or(""), move |rec| {
+                let title = format!("Answer: {}", rec["title"].as_str().unwrap_or("task"));
+                let path = notes::add(&a.cfg.home, "Inbox", &title, rec["text"].as_str().unwrap_or("")).unwrap_or_default();
+                alert(&a, json!({"kind": "answer", "what": title, "path": path, "agent": rec["tool"], "ok": rec["ok"]}));
+            })?;
+            Reply::Json(started)
+        }
+        // Organizer: what an agent changed, files near it, open to-dos, add-only memory
+        ("GET", "/api/changes") => Reply::Json(organize::changes(&organize::inside_home(q(req, "cwd"))?)?),
+        ("GET", "/api/dir") => Reply::Json(organize::dir(&organize::inside_home(q(req, "path"))?)?),
+        ("GET", "/api/cat") => Reply::Raw(organize::cat(&organize::inside_home(q(req, "path"))?)?),
+        ("GET", "/api/todo") => Reply::Json(organize::todos(home)?),
+        ("POST", "/api/todo") => {
+            let b = body()?;
+            let _one = app.writing.lock().unwrap();
+            organize::tick(home, b["path"].as_str().unwrap_or(""), b["line"].as_u64().unwrap_or(0) as usize, b["done"].as_bool().unwrap_or(true))?;
+            bump(app);
+            Reply::Json(json!({"ok": true}))
+        }
+        ("POST", "/api/remember") => {
+            let b = body()?;
+            let path = notes::add(home, "Memory", b["title"].as_str().unwrap_or("Memory"), b["text"].as_str().unwrap_or(""))?;
+            bump(app);
+            Reply::Json(json!({"path": path}))
         }
         ("GET", "/api/wait") => {
             // Long-poll: answer as soon as something changed, or after 25 s. Checks once a second only while a phone waits.

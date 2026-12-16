@@ -44,7 +44,7 @@ tailscale_addon() {
 if [[ $mode == --remove ]]; then
   systemctl --user disable --now mindbook 2>/dev/null || true
   rm -f "$bin" "$bin.old" "$apps/mindbook.desktop" "$icons/mindbook.svg" "$unit"
-  systemctl --user daemon-reload
+  systemctl --user daemon-reload 2>/dev/null || true
   echo "Removed Mindbook. Your notes in ~/Mindbook are kept."
   exit
 fi
@@ -109,6 +109,12 @@ Nice=10
 [Install]
 WantedBy=default.target
 EOF
+if ! command -v systemctl >/dev/null || ! systemctl --user show-environment >/dev/null 2>&1; then
+  # Containers, WSL without systemd, minimal systems: installed, but nothing starts it at login.
+  echo "Installed. This computer has no login service manager (systemd), so Mindbook does not start by itself."
+  echo "Start it with: mindbook serve    then open http://127.0.0.1:$port"
+  exit 0
+fi
 systemctl --user daemon-reload
 systemctl --user enable mindbook >/dev/null 2>&1
 systemctl --user restart mindbook

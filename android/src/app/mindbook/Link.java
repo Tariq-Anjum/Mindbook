@@ -39,7 +39,7 @@ public final class Link extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         channels(this);
         Notification n = new Notification.Builder(this, QUIET).setSmallIcon(R.drawable.ic_inbox)
-                .setContentTitle("Mindbook is listening for messages").setOngoing(true)
+                .setContentTitle("Mindbook is listening for your agents").setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, Main.class), PendingIntent.FLAG_IMMUTABLE)).build();
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
         if (!running) {
@@ -60,6 +60,7 @@ public final class Link extends Service {
                 if (!now.equals(mark)) {
                     List<String> arrived = sync.run();
                     for (String p : arrived) show(this, sync.store, p);
+                    alerts(this, sync);
                     Main.refresh();
                     mark = now;
                 }
@@ -89,6 +90,38 @@ public final class Link extends Service {
             }
             c.getSystemService(NotificationManager.class).notify(path.hashCode(), b.build());
         } catch (Exception ignored) { } // a note that cannot be read stays in the Inbox list
+    }
+
+    /** Agent alerts from the computer: one needs you (answer from the notification), one finished, an answer is ready. */
+    static void alerts(Context c, Sync sync) {
+        android.content.SharedPreferences prefs = c.getSharedPreferences(Sync.PREFS, 0);
+        try {
+            org.json.JSONObject term = new org.json.JSONObject(sync.get("/api/term"));
+            long now = term.optLong("seq", 0), since = prefs.getLong("alertSeq", -1);
+            if (since < 0 || now < since) { prefs.edit().putLong("alertSeq", now).apply(); return; } // first run or computer restarted
+            if (now == since) return;
+            org.json.JSONArray list = new org.json.JSONArray(sync.get("/api/events?since=" + since));
+            prefs.edit().putLong("alertSeq", now).apply();
+            for (int i = 0; i < list.length(); i++) {
+                org.json.JSONObject e = list.getJSONObject(i);
+                String kind = e.optString("kind"), agent = e.optString("agent"), what = e.optString("what"), pane = e.optString("pane");
+                if (kind.equals("answer")) continue; // answers arrive as Inbox notes, already shown
+                boolean needs = kind.equals("needs-you");
+                if (!needs && !prefs.getBoolean("notifyFinished", true)) continue;
+                int id = ("alert" + e.optLong("seq")).hashCode();
+                Intent open = new Intent(c, Main.class).putExtra("pane", pane);
+                Notification.Builder b = new Notification.Builder(c, MESSAGES).setSmallIcon(R.drawable.ic_agents)
+                        .setContentTitle(needs ? agent + " needs you" : agent + " finished").setContentText(what).setAutoCancel(true)
+                        .setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                if (!pane.isEmpty()) {
+                    Intent reply = new Intent(c, Reply.class).putExtra("pane", pane).putExtra("id", id);
+                    PendingIntent pi = PendingIntent.getBroadcast(c, id, reply, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                    b.addAction(new Notification.Action.Builder(null, "Answer", pi)
+                            .addRemoteInput(new RemoteInput.Builder(Reply.KEY).setLabel("Answer " + agent).build()).build());
+                }
+                c.getSystemService(NotificationManager.class).notify(id, b.build());
+            }
+        } catch (Exception ignored) { } // no Herdr on the computer, or out of reach: nothing to show
     }
 
     @Override public void onDestroy() {

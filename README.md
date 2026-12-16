@@ -4,7 +4,7 @@
 
 # Mindbook
 
-### One notebook for you and your AI agents, on your computer and your phone.
+### Your AI agents, your terminals and your notes in one calm place, on your computer and your phone.
 
 ![Free](https://img.shields.io/badge/price-free-06B6D4?style=for-the-badge)
 ![No account](https://img.shields.io/badge/account-none-6366F1?style=for-the-badge)
@@ -13,43 +13,55 @@
 
 [**🚀 Install on a computer**](#-install-on-a-computer) · [**📱 Get the phone app**](https://github.com/Tariq-Anjum/Mindbook/releases/latest/download/Mindbook.apk) · [**🤖 Let an AI do it**](#-let-an-ai-agent-do-it)
 
-<img src="docs/images/desktop-note.png" alt="Mindbook in the browser: folders on the left, two notes open in tabs" width="860">
+<img src="docs/images/desktop-home.png" alt="Mindbook in the browser: spaces and agents on the left, an overview of every agent, a box to ask an agent, the inbox and open to-dos" width="860">
 
 </div>
 
 ## 📓 What is this?
 
-Mindbook is a notebook. Your notes are plain text files (Markdown) in one folder on your computer, called **Mindbook**. You read and write them in your browser, or in the Mindbook app on your phone, and both stay in step.
+You run several AI coding agents (Claude Code, Codex, Pi, OpenCode and others) in **[Herdr](https://herdr.dev)**, a terminal workspace for agents. Mindbook is the place where you keep an eye on all of them and keep your notes, in the browser and on your phone:
 
-It is also a meeting place for **AI agents** (helpers such as Claude Code or Codex that work in a terminal). They can save notes, search everything, and send you a message. Your phone shows it, and you can answer from the notification.
+- **See every agent at a glance:** who is working, who **needs you**, who has finished.
+- **Step into any terminal**, read it in colour and type into it, even from the phone.
+- **Hand a question to an agent in the background** and get back only the answer.
+- **A notebook and organizer** around it: notes, to-dos, an inbox and a memory your agents can add to.
 
 ## 👋 Who is it for?
 
-For anyone who keeps notes and works with AI agents, and wants both in one calm place that belongs to them: no cloud account, no subscription, no tracking.
+For anyone who works with AI agents in the terminal and wants a light, private control room that belongs to them: no cloud account, no subscription, no tracking.
 
 ## ✨ What can it do?
 
 | | |
 | --- | --- |
-| 🗂️ **Folders and tabs** | Your notes in folders on the left; open several at once, each in its own tab. |
-| 📱 **Phone app** | Browse folders, read, write and **Save**. It works without a connection and catches up later. |
-| 🔄 **Always in step** | Change a note on the phone or the computer; the other side updates within seconds. If both changed it, Mindbook keeps **both** versions. Nothing is lost. |
-| 🔔 **Messages from agents** | An agent says "the tests pass, shall I publish?" and your phone rings. Tap **Answer** to reply without opening anything. |
-| 🖥️ **See your agents** | Watch what each agent is doing and send it a message, from the browser or the phone. |
-| 🔎 **Search everything** | Notes, plus any folders you share read-only, such as your agents' past sessions. |
-| 💾 **Save a copy** | On the phone, save any file to Downloads (or any folder) or share it. |
+| 🧭 **Agents board** | Every agent in every Herdr space, with its state and how full its memory (context) is. The ones waiting for you come first. |
+| 🖥️ **Live terminals** | Open any agent's terminal in a tab, in colour, split like in Herdr. Type a message, or press keys such as Esc, Tab, arrows and Ctrl-C. |
+| ⚡ **Quick replies** | One tap for yes, no, continue or 1, 2, 3. When an agent asks you to run a command yourself (like `! bash deploy.sh`), it appears as a button that asks before it sends. |
+| ➕ **Start agents** | Pick a space, a folder and an agent (Claude, Codex, Pi, OpenCode and more), add a first message, go. |
+| 📨 **Ask in the background** | Ask Claude, Codex, Pi, OpenCode or Antigravity a question. It runs out of sight; only the final answer lands in your Inbox. |
+| 🔔 **Alerts on the phone** | Your phone tells you when an agent **needs you** or **finishes**. Tap **Answer** on the alert to reply without opening anything. |
+| ✅ **Finish a job** | Saves what an agent did as a note in **Jobs**, then closes its tab. Your workspace stays tidy and nothing is lost. |
+| 🔍 **What changed** | See the files an agent changed and the exact lines, right next to its terminal. |
+| 📒 **Notebook** | Notes in plain text files (Markdown), in step between computer and phone. If both sides change a note, both versions are kept. |
+| ☑️ **To-dos** | Every `- [ ]` line in any note, in one list. Tick it on the phone; the note updates. |
+| 🧠 **Memory** | A folder of facts for you and your agents that can only grow: new memories are added, old ones are never changed or deleted. |
+| 🛡️ **Rule review** | Point Mindbook at the folder with your agents' rules. When a rule changes, an agent reviews it (without touching anything) and reports contradictions or weakened safety rules to your Inbox. |
+| 💾 **Encrypted backup** | One file per day, encrypted with post-quantum protection, copied to two cloud drives of your choice. The clouds only ever see the locked file. |
 | 🏠 **Away from home** | With the free add-on [Tailscale](https://tailscale.com), the phone reaches your computer from anywhere, privately and encrypted. |
-| 🔄 **Updates itself** | The phone app checks here on GitHub, shows what is new and asks before installing. The computer tells you, and `mindbook update` does it. |
-| 🪶 **Tiny** | The phone app is about 60 KB; the computer part is under 1 MB and uses a few MB of memory. |
-| 🔒 **Private** | Only your own devices can connect, with a secret key. Not your home network, not the internet. Nothing is sent anywhere else. |
+| 🪶 **Light** | The computer part is one small program using about 10 MB of memory; the phone app is about 65 KB. |
+| 🔒 **Private** | Only your own devices can connect, with a secret key. Not your home network, not the internet. |
 
 <div align="center">
-<img src="docs/images/phone-home.jpg" alt="Phone app home: date, time and sync state" width="250"> <img src="docs/images/phone-files.jpg" alt="Phone app Files: My notes and folders shared from the computer" width="250"> <img src="docs/images/phone-note.jpg" alt="Phone app editing a note, with a Save button" width="250">
+<img src="docs/images/phone-agents.jpg" alt="Phone: agents grouped by space, the one that needs you first" width="250"> <img src="docs/images/phone-terminal.jpg" alt="Phone: an agent's terminal with quick replies, a message box and a key row" width="250"> <img src="docs/images/phone-inbox.jpg" alt="Phone: inbox with an answer and a rule review" width="250">
+</div>
+
+<div align="center">
+<img src="docs/images/desktop-terminal.png" alt="Browser: an agent's terminal in a tab, with Changes, Files and Finish buttons, quick replies and a key row" width="860">
 </div>
 
 ## 🚀 Install on a computer
 
-For **Linux** on a 64-bit Intel or AMD computer (Arch, Fedora, Ubuntu, Debian and others that use systemd). Open a terminal and paste one line:
+For **Linux** on a 64-bit Intel or AMD computer. Open a terminal and paste one line:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/Mindbook/main/install.sh | bash
@@ -64,16 +76,16 @@ curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/Mindbook/main/install.s
 Then open **Mindbook** from the app menu. Your notes live in the **Mindbook** folder in your home folder.
 
 > [!TIP]
-> **Another person on the same computer?** They run the same line while logged in as themselves. Each person gets their own notebook, key and address.
+> **For the agents part, install [Herdr](https://herdr.dev)** and run your agents inside it. Notes, inbox, to-dos and backup work without it.
 
 ## 📱 Get the phone app
 
 1. On your Android phone (Android 9 or newer), open [**Mindbook.apk**](https://github.com/Tariq-Anjum/Mindbook/releases/latest/download/Mindbook.apk) and install it. The phone asks you to allow installs from your browser the first time.
 2. Install **Tailscale** on the phone too (Mindbook offers it on first start) and sign in with the **same account** as on the computer.
-3. On the computer, open a terminal and run `mindbook pair`. It shows a QR code.
+3. On the computer, run `mindbook pair`. It shows a QR code.
 4. Point the phone's camera at the code and open the link in Mindbook. Done: **In step with your computer**.
 
-No camera handy? `mindbook pair` also prints the link: send it to your phone, then in Mindbook tap **⋯** on Home → **Settings** and paste it.
+No camera handy? `mindbook pair` also prints the link: send it to your phone, then in Mindbook tap **More** and paste it.
 
 ### 🤖 Let an AI agent do it
 
@@ -88,40 +100,68 @@ Follow https://raw.githubusercontent.com/Tariq-Anjum/Mindbook/main/AGENTS.md
 
 | You want to | Do this |
 | --- | --- |
-| Write a note | Browser: **New note**. Phone: **Files → My notes → New**. |
-| Save | It saves by itself after a moment; on the phone you can also tap **Save**. |
-| Keep a file | Phone: open it, tap **⋯ → Save a copy to phone** or **Share**. |
-| Read agent messages | **Inbox** (the tray icon). |
-| Share more folders | Add lines like `docs=~/Documents` to `~/.config/mindbook/roots`. They show up read-only. |
+| See your agents | Browser: the **Overview** tab. Phone: **Agents**. |
+| Answer an agent | Open it, type in the box at the bottom, or tap a quick reply. On the phone you can also answer from the alert. |
+| Start an agent | **+ Agent** (browser) or **+ New** (phone). |
+| Ask something in the background | **Ask** (browser) or **Ask…** on the phone. The answer arrives in **Inbox**. |
+| Tidy up a finished agent | Its menu → **Finish**: saved in **Jobs**, tab closed. |
+| Write a note | Browser: **Note**. Phone: **Notes → + Note**. |
+| Share more folders (read-only) | Add lines like `docs=~/Documents` to `~/.config/mindbook/roots`. |
 | Check it is working | `mindbook status` |
+
+### 💾 Backup to two clouds
+
+1. Install **age** (it does the encryption; version 1.3 or newer) and **rclone** (it talks to cloud drives) from your Linux app store or package manager.
+2. Connect two cloud drives with `rclone config`, for example Google Drive as `gdrive` and OneDrive as `onedrive`.
+3. List them, one per line, in `~/.config/mindbook/backup`:
+   ```text
+   gdrive:Mindbook
+   onedrive:Mindbook
+   ```
+4. Run `mindbook backup` once. From then on Mindbook makes one backup a day by itself and tells your Inbox if a copy fails.
+
+> [!IMPORTANT]
+> The first backup creates your **backup key** and prints where it is. **Keep a copy somewhere safe** (a password manager or a USB stick). Without it, no backup can be opened, not even by you. To restore: `mindbook restore FILE` (it unpacks into a new folder and never overwrites your notes).
+
+### 🛡️ Review of your agents' rules
+
+List the folders that hold your agents' rules (each must be a Git folder) in `~/.config/mindbook/review`, optionally with the agent to use (Codex by default, which runs read-only):
+
+```text
+~/agent-rules
+~/projects/website/.claude codex
+```
+
+Mindbook looks every 10 minutes. When a change has settled, one agent reviews it and the result appears in your Inbox as **Policy review**. To review right now: `mindbook review ~/agent-rules`.
 
 ### For your AI agents
 
 Agents use the same notebook from the terminal:
 
 ```bash
-mindbook search "release plan"        # search notes and shared folders
-mindbook add "Meeting notes" "Text"   # new note (never overwrites)
+mindbook search "release plan"            # search notes and shared folders
+mindbook add "Meeting notes" "Text"       # new note (never overwrites)
 mindbook notify "Tests pass" "Shall I publish?"   # message you; your phone rings
-mindbook agents                       # agents running in Herdr
+mindbook remember "Prefers short answers" # add a memory (add-only)
+mindbook todo                             # open to-dos from all notes
+mindbook ask codex "Which file sets the port?"    # ask once, print only the answer
+mindbook agents                           # agents running in Herdr
 ```
-
-Replies from the phone go back to the agent that asked, when the agent runs inside **Herdr**, a terminal workspace for AI coding agents.
 
 ## 🔄 Update or remove
 
-- **Phone:** the app checks for a new version each time it starts (or **Settings → Check for updates**) and asks before installing.
+- **Phone:** the app checks for a new version each time it starts (or **More → Check for updates**) and asks before installing.
 - **Computer:** when a new version is out, Mindbook shows a note; run `mindbook update`. If the new version does not start, the old one comes back by itself.
 - **Remove from the computer:** `curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/Mindbook/main/install.sh | bash -s -- --remove`. Your notes stay.
 
 ## 🧭 Good to know
 
-- **Tested on:** Arch-based Linux (CachyOS) with Firefox, and a vivo phone with Android 16, at home and away over mobile data.
-- **Agents panel:** seeing and messaging agents needs **Herdr**. Notes, search and messages work without it.
-- **Windows and Mac:** not ready yet. The browser page works on any computer that can reach a Linux machine running Mindbook.
+- **Tested on:** Arch-based Linux (CachyOS) with Firefox and Herdr 0.9; Android 16 on a vivo phone and on the Android emulator; a fresh Ubuntu 24.04 install with a new user.
+- **Computers without systemd** (containers, some minimal systems): Mindbook installs, but does not start by itself. Start it with `mindbook serve`.
+- **Windows and Mac:** experimental. The program builds for both, but has not been tried there and has no installer yet. Build it from the source (see below) and run `mindbook serve`.
 - **Without Tailscale** the phone keeps and edits your notes, but cannot reach the computer, so nothing syncs until you add it.
-- **Your data:** notes are ordinary files, so you can back them up, put them in Git or open them with any editor.
-- **Still planned:** encrypted backup to two cloud drives, a box to hand a task to an agent and get only the result back, and automatic AI review of changes to important notes.
+- **About "post-quantum":** backups use the hybrid ML-KEM-768 + X25519 method of [age](https://age-encryption.org). The phone connection uses Tailscale (WireGuard), which is strong but not post-quantum yet.
+- **Your data:** notes are ordinary files, so you can open them with any editor or keep them in Git.
 
 <details>
 <summary><b>🛠️ For developers</b></summary>
@@ -138,21 +178,24 @@ The first Android build makes your own signing key. Android only updates an app 
 | Part | Job |
 | --- | --- |
 | `src/server.rs` | The web page and the API (local and Tailscale addresses only, key required) |
+| `src/herdr.rs` | Agents and terminals through the Herdr command line; turns state changes into alerts |
+| `src/tasks.rs` | Background questions: run an agent once, keep only the answer |
+| `src/organize.rs` | What changed, files, to-dos, add-only memory |
 | `src/notes.rs` | Notes on disk: safe writes, conflict copies, trash instead of delete |
-| `src/search.rs` | Search and read-only shared folders |
-| `src/agents.rs` | Talks to Herdr |
+| `src/search.rs` | Search (ripgrep when installed, a built-in search otherwise) |
+| `src/backup.rs`, `src/review.rs` | Encrypted backup; rule review |
 | `src/update.rs` | Update notice and `mindbook update` |
-| `ui/` | The browser page (the glass look comes from [Verre](https://github.com/Tariq-Anjum/verre), copied into `ui/verre/`) |
-| `android/` | The phone app: `Main` screens, `Sync`, `Link` (messages), `Update` |
+| `ui/` | The browser page (colours and sizes from [Verre](https://github.com/Tariq-Anjum/verre), in `ui/verre/`) |
+| `android/` | The phone app: `Main` screens, `Sync`, `Link` (alerts), `Reply`, `Update` |
 
 </details>
 
 ## 💬 Questions, ideas or problems?
 
-[Open an issue](https://github.com/Tariq-Anjum/Mindbook/issues): report a problem or ask for a feature. Mindbook is made and looked after by one person, so only the owner changes the code; pull requests are switched off, and good ideas from issues are added with credit.
+[Open an issue](https://github.com/Tariq-Anjum/Mindbook/issues) to report a problem or ask for a feature. Mindbook is made and looked after by one person, so only the owner changes the code; pull requests are switched off, and good ideas from issues are added with credit.
 
 ## 📄 License
 
-[MIT](LICENSE): free to use, change and share. The glass look comes from [Verre](https://github.com/Tariq-Anjum/verre) (MIT), by the same author; see [NOTICE](NOTICE.md).
+[MIT](LICENSE): free to use, change and share. Colours and sizes come from [Verre](https://github.com/Tariq-Anjum/verre) (MIT), by the same author; see [NOTICE](NOTICE.md).
 
-Tailscale is a trademark of Tailscale Inc. Mindbook is not made or approved by Tailscale, Anthropic, OpenAI or Google.
+Tailscale is a trademark of Tailscale Inc. Herdr, Claude, Codex, Pi, OpenCode and Antigravity belong to their makers. Mindbook is not made or approved by any of them.

@@ -25,7 +25,7 @@ public final class Reply extends BroadcastReceiver {
             try {
                 Sync sync = Sync.of(c);
                 if (sync == null) throw new IllegalStateException("not linked");
-                sync.post("/api/agent", new JSONObject().put("pane", pane).put("text", text.toString()));
+                sync.post("/api/type", new JSONObject().put("pane", pane).put("text", text.toString()).put("enter", true));
                 result = "Sent to the agent";
             } catch (Exception e) {
                 result = "Not sent: " + e.getMessage();

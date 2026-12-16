@@ -1,8 +1,8 @@
 //! mindbook: the notebook for the owner and the agents.
 use mindbook_lib::{
-    agents,
+    backup,
     config::{self, Config},
-    notes, search, server, update,
+    herdr, notes, organize, review, search, server, tasks, update,
 };
 use std::{
     env, fs,
@@ -22,7 +22,13 @@ const HELP: &str = "mindbook — notebook for you and your AI agents
   mindbook read PATH       print a note (PATH inside the notebook)
   mindbook add TITLE [TEXT|-]     new note in Notes/ (create-only; - reads stdin)
   mindbook notify TITLE [TEXT|-]  message the owner: new note in Inbox/, shown on the phone
-  mindbook agents          list agent tabs (Herdr)
+  mindbook agents          list agents in Herdr: pane, kind, state, task
+  mindbook ask TOOL WORDS  ask claude, codex, pi, opencode or agy once here; print only the answer
+  mindbook remember TITLE [TEXT|-]  add a memory (Memory/ is add-only: never changed or deleted)
+  mindbook todo            open to-dos (lines starting - [ ]) from all notes
+  mindbook backup          encrypted (post-quantum) backup, copied to your clouds (rclone)
+  mindbook restore FILE [DIR]     unpack a backup into a new folder
+  mindbook review FOLDER [TOOL]   AI review of rule changes in FOLDER now (codex by default, read-only)
   mindbook url             print the private link for this computer
   mindbook pair            show a QR code that links your phone (needs Tailscale)
   mindbook status          is it running, where, and is there a newer version
@@ -182,16 +188,120 @@ fn run(args: &[String]) -> io::Result<()> {
             writeln!(out, "{}", notes::add(&cfg.home, folder, &args[1], &text)?)?;
         }
         Some("agents") => {
-            for a in agents::list()?.as_array().into_iter().flatten() {
+            let snap = herdr::snapshot()?;
+            for t in snap["tabs"].as_array().into_iter().flatten() {
+                for p in t["panes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|p| p["agent"].is_string())
+                {
+                    writeln!(
+                        out,
+                        "{}  {}  {}  {}",
+                        p["id"].as_str().unwrap_or(""),
+                        p["agent"].as_str().unwrap_or(""),
+                        p["status"].as_str().unwrap_or(""),
+                        p["title"].as_str().or(t["label"].as_str()).unwrap_or("")
+                    )?;
+                }
+            }
+        }
+        Some("remember") => {
+            let title = args
+                .get(1)
+                .ok_or_else(|| io::Error::other("usage: mindbook remember TITLE [TEXT|-]"))?;
+            writeln!(
+                out,
+                "{}",
+                notes::add(&cfg.home, "Memory", title, &text_arg(args)?)?
+            )?;
+        }
+        Some("backup") => {
+            let conf = backup_config();
+            let r = backup::run(&cfg.home, &cfg.state, &conf)?;
+            writeln!(out, "Encrypted backup (post-quantum): {}", r.file.display())?;
+            for c in &r.copied {
+                writeln!(out, "  copied to {c}")?;
+            }
+            for (c, why) in &r.failed {
+                writeln!(out, "  NOT copied to {c}: {why}")?;
+            }
+            if backup::remotes(&conf).is_empty() {
                 writeln!(
                     out,
-                    "{}  {}  {}  {}",
-                    a["pane"].as_str().unwrap_or(""),
-                    a["agent"].as_str().unwrap_or(""),
-                    a["status"].as_str().unwrap_or(""),
-                    a["task"].as_str().unwrap_or("")
+                    "  no clouds yet: list rclone remotes, one per line, in {}",
+                    conf.display()
                 )?;
             }
+            writeln!(
+                out,
+                "Keep a copy of {} somewhere safe (a password manager or a USB stick): without it no backup opens.",
+                cfg.state.join("backup-key.txt").display()
+            )?;
+        }
+        Some("review") => {
+            need(1)?;
+            let dir = organize::inside_home(&args[1])?;
+            let tool = args.get(2).map_or("codex", String::as_str);
+            let state = review::load(&cfg.state);
+            let change = review::change_since(
+                &dir,
+                state[dir.display().to_string()]["head"]
+                    .as_str()
+                    .unwrap_or(""),
+            );
+            if change.trim().is_empty() {
+                writeln!(out, "No changes to review in {}", dir.display())?;
+            } else {
+                let (tx, rx) = std::sync::mpsc::channel();
+                tasks::start(
+                    tool,
+                    &dir,
+                    &format!("{}{change}", review::PROMPT),
+                    move |rec| {
+                        let _ = tx.send(rec);
+                    },
+                )?;
+                let rec = rx.recv().map_err(io::Error::other)?;
+                writeln!(out, "{}", rec["text"].as_str().unwrap_or(""))?;
+            }
+        }
+        Some("restore") => {
+            need(1)?;
+            let into = args.get(2).map_or_else(
+                || cfg.home.with_file_name("Mindbook-restored"),
+                std::path::PathBuf::from,
+            );
+            backup::restore(&cfg.state, std::path::Path::new(&args[1]), &into)?;
+            writeln!(out, "Restored into {}", into.display())?;
+        }
+        Some("todo") => {
+            for t in organize::todos(&cfg.home)?
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|t| t["done"] == false)
+            {
+                writeln!(
+                    out,
+                    "[ ] {}  ({})",
+                    t["text"].as_str().unwrap_or(""),
+                    t["path"].as_str().unwrap_or("")
+                )?;
+            }
+        }
+        Some("ask") => {
+            let tool = args
+                .get(1)
+                .ok_or_else(|| io::Error::other("usage: mindbook ask TOOL QUESTION"))?;
+            let question = args.get(2..).map(|a| a.join(" ")).unwrap_or_default();
+            let (tx, rx) = std::sync::mpsc::channel();
+            tasks::start(tool, &std::env::current_dir()?, &question, move |rec| {
+                let _ = tx.send(rec);
+            })?;
+            let rec = rx.recv().map_err(io::Error::other)?;
+            writeln!(out, "{}", rec["text"].as_str().unwrap_or(""))?;
         }
         Some("url") => writeln!(out, "{}", cfg.url()?)?,
         Some("pair") => pair(&cfg, &mut out)?,
@@ -221,6 +331,7 @@ fn run(args: &[String]) -> io::Result<()> {
 }
 
 fn main() -> ExitCode {
+    crate::config::widen_path();
     let args: Vec<String> = env::args().skip(1).collect();
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
@@ -229,4 +340,10 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Cloud remotes for backups: one rclone remote per line, like "gdrive:Mindbook".
+fn backup_config() -> std::path::PathBuf {
+    std::path::PathBuf::from(env::var_os("HOME").unwrap_or_default())
+        .join(".config/mindbook/backup")
 }
