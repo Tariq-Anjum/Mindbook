@@ -651,7 +651,7 @@ pub fn run(
             let mut body = if p.report.is_empty() { answer.clone() } else { p.report.clone() };
             let mut begun = Vec::new();
             for s in &go_now {
-                let (st, text) = match act(s, &archive_dir(), &tool, &model) {
+                let (st, text) = match act(s, &state, &archive_dir(), &tool, &model) {
                     Ok(t) => ("done", t),
                     Err(e) => ("failed", e.to_string()),
                 };
@@ -710,6 +710,8 @@ pub fn agent_args(kind: &str, model: &str) -> io::Result<Vec<String>> {
             "never",
             "-c",
             "sandbox_workspace_write.network_access=true",
+            "-c",
+            "check_for_update_on_startup=false",
         ],
         _ => &[],
     };
@@ -717,7 +719,7 @@ pub fn agent_args(kind: &str, model: &str) -> io::Result<Vec<String>> {
     Ok(a)
 }
 
-pub fn act(s: &Value, archive: &Path, tool: &str, model: &str) -> io::Result<String> {
+pub fn act(s: &Value, state: &Path, archive: &Path, tool: &str, model: &str) -> io::Result<String> {
     let target = s["target"].as_str().unwrap_or("");
     match s["act"].as_str().unwrap_or("") {
         "TRASH" => {
@@ -776,7 +778,7 @@ pub fn act(s: &Value, archive: &Path, tool: &str, model: &str) -> io::Result<Str
                     ("claude", "")
                 };
             let prompt = format!(
-                "{why}\n\nThe owner approved this job from the Mindbook bot \"{}\". Work only in this folder. Run the project's tests. Do not push, publish or release; at the end, say in plain words what you changed and what the owner should check.",
+                "{why}\n\nThe owner approved this job from the Mindbook bot \"{}\". Work only in this folder. Mindbook's facts are not attached: find what you need yourself (for example cargo update --dry-run or npm outdated). Do not stop to ask questions: choose the safe option and say so at the end. Run the project's tests. Do not push, publish or release; at the end, say in plain words what you changed and what the owner should check.",
                 s["bot"].as_str().unwrap_or("")
             );
             let r = crate::herdr::start_with(
@@ -787,10 +789,17 @@ pub fn act(s: &Value, archive: &Path, tool: &str, model: &str) -> io::Result<Str
                 &prompt,
                 &agent_args(kind, model)?,
             )?;
-            Ok(format!(
-                "Started {kind} in Herdr (pane {})",
-                r["pane"].as_str().unwrap_or("?")
-            ))
+            let pane = r["pane"].as_str().unwrap_or("?").to_string();
+            // Remember the job, so its space is saved to Jobs/ and closed when the agent finishes.
+            change(state, |v| {
+                let job = json!({"pane": pane, "bot": s["bot"], "why": s["why"], "at": now()});
+                match v["jobs"].as_array_mut() {
+                    Some(l) => l.push(job),
+                    None => v["jobs"] = json!([job]),
+                }
+                Ok(())
+            })?;
+            Ok(format!("Started {kind} in Herdr (pane {pane})"))
         }
         "RUN-YOURSELF" => Ok("Marked as done by you".into()),
         _ => Err(io::Error::other("unknown suggestion")),

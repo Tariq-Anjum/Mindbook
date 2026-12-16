@@ -146,6 +146,83 @@ fn start_bot(app: &Arc<App>, id: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Bot jobs end on their own: when a job's agent finishes, its last screen is saved in Jobs/ and its space is
+/// closed, so finished agents do not pile up. Jobs whose space is already gone are forgotten.
+fn finish_bot_jobs(app: &Arc<App>, snap: &Value, finished: &[String]) {
+    let store = bots::load(&app.cfg.state);
+    let jobs = store["jobs"].as_array().cloned().unwrap_or_default();
+    if jobs.is_empty() {
+        return;
+    }
+    let alive: Vec<&str> = snap["tabs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|t| t["panes"].as_array().into_iter().flatten())
+        .filter_map(|p| p["id"].as_str())
+        .collect();
+    let mut gone = Vec::new();
+    for j in &jobs {
+        let pane = j["pane"].as_str().unwrap_or("");
+        if !alive.contains(&pane) {
+            gone.push(pane.to_string());
+        } else if finished.iter().any(|f| f == pane)
+            || settled(snap, pane, j["at"].as_u64().unwrap_or(0))
+        {
+            let text = herdr::read(pane, 400, false)
+                .map(|t| herdr::transcript(&tasks::plain(&t)))
+                .unwrap_or_default();
+            let title = format!(
+                "{} job: {}",
+                j["bot"].as_str().unwrap_or("bot"),
+                j["why"]
+                    .as_str()
+                    .unwrap_or("")
+                    .chars()
+                    .take(60)
+                    .collect::<String>()
+            );
+            if notes::add(
+                &app.cfg.home,
+                "Jobs",
+                &title,
+                &format!(
+                    "~~~text
+{}
+~~~
+",
+                    text.trim_end()
+                ),
+            )
+            .is_ok()
+                && herdr::close_space(pane).is_ok()
+            {
+                gone.push(pane.to_string());
+            }
+        }
+    }
+    if !gone.is_empty() {
+        let _ = bots::change(&app.cfg.state, |v| {
+            if let Some(l) = v["jobs"].as_array_mut() {
+                l.retain(|j| !gone.iter().any(|g| j["pane"] == g.as_str()));
+            }
+            Ok(())
+        });
+        bump(app);
+    }
+}
+
+/// A job already finished before Mindbook looked (for example across a restart): done or idle, started over 3 minutes ago.
+fn settled(snap: &Value, pane: &str, at: u64) -> bool {
+    bots::now().saturating_sub(at) > 180
+        && snap["tabs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|t| t["panes"].as_array().into_iter().flatten())
+            .any(|p| p["id"] == pane && matches!(p["status"].as_str(), Some("done" | "idle")))
+}
+
 /// Bots for the page and the phone: settings, state, last runs, and the suggestions waiting for a yes.
 fn bots_view(app: &App) -> Value {
     let store = bots::load(&app.cfg.state);
@@ -226,9 +303,20 @@ pub fn serve(cfg: Config, extra: &[String]) -> io::Result<()> {
     if crate::config::on_path("herdr") {
         let w = app.clone();
         thread::spawn(move || {
+            let mut handled = 0;
             loop {
                 if let Ok(snap) = herdr::snapshot() {
                     let added = w.watch.lock().unwrap().update(&snap, now_secs());
+                    let done: Vec<String> = {
+                        let watch = w.watch.lock().unwrap();
+                        let new = watch.since(handled);
+                        handled = watch.seq;
+                        new.iter()
+                            .filter(|e| e["kind"] == "finished")
+                            .filter_map(|e| e["pane"].as_str().map(String::from))
+                            .collect()
+                    };
+                    finish_bot_jobs(&w, &snap, &done);
                     *w.term.lock().unwrap() = snap;
                     if added {
                         bump(&w);
@@ -748,7 +836,7 @@ fn api(app: &Arc<App>, req: &Req) -> io::Result<Reply> {
             let tool = bot["tool"].as_str().unwrap_or("claude").to_string();
             let model = bot["model"].as_str().unwrap_or("").to_string();
             let result = if yes {
-                bots::recheck(home, &app.cfg.state, &s).and_then(|_| bots::act(&s, &bots::archive_dir(), &tool, &model))
+                bots::recheck(home, &app.cfg.state, &s).and_then(|_| bots::act(&s, &app.cfg.state, &bots::archive_dir(), &tool, &model))
             } else {
                 Ok("Dismissed".into())
             };

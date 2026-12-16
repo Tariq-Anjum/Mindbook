@@ -214,12 +214,35 @@ pub fn start_with(
             args.push("--");
             args.extend(agent_args.iter().map(String::as_str));
         }
-        herdr(&args)?;
-        if !prompt.trim().is_empty() {
-            herdr(&["agent", "prompt", &pane, prompt.trim()])?;
+        let started = herdr(&args).and_then(|_| {
+            if prompt.trim().is_empty() {
+                return Ok(String::new());
+            }
+            herdr(&["agent", "prompt", &pane, prompt.trim()])
+        });
+        if let Err(e) = started {
+            // Do not leave an empty space or tab behind when the agent did not start.
+            let _ = if space.is_empty() {
+                close_space(&pane)
+            } else {
+                close_tab(&made_tab(&pane))
+            };
+            return Err(e);
         }
     }
     Ok(json!({"pane": pane}))
+}
+
+/// "w12:p1" -> "w12:t1"? Herdr names a new tab's first pane p1 in tab t1.
+fn made_tab(pane: &str) -> String {
+    pane.split_once(':')
+        .map_or(String::new(), |(w, _)| format!("{w}:t1"))
+}
+
+/// Close the whole space a pane lives in (bot jobs get a space of their own).
+pub fn close_space(pane: &str) -> io::Result<()> {
+    let ws = pane.split_once(':').map_or(pane, |(w, _)| w);
+    herdr(&["workspace", "close", id(ws)?]).map(drop)
 }
 
 pub fn close_tab(tab: &str) -> io::Result<()> {
