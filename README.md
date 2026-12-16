@@ -45,7 +45,7 @@ For anyone who works with AI agents in the terminal and wants a light, private c
 | 📒 **Notebook** | Notes in plain text files (Markdown), in step between computer and phone. If both sides change a note, both versions are kept. |
 | ☑️ **To-dos** | Every `- [ ]` line in any note, in one list. Tick it on the phone; the note updates. |
 | 🧠 **Memory** | A folder of facts for you and your agents that can only grow: new memories are added, old ones are never changed or deleted. |
-| 🤖 **Bots** | Little helpers that wake on their own schedule, look around (read-only), write a report to your Inbox and suggest what to do. **Watcher** keeps an eye on your projects (failed checks, errors, old libraries). **Keeper** looks after the computer (updates waiting, full disk, failed services). **Tidy** finds old builds, big forgotten files and copies. **Scout** reads the news in your field and picks what matters to your projects. Nothing changes until you say yes. |
+| 🤖 **Bots** | Little helpers that wake on their own schedule, look around (read-only), write a report to your Inbox and suggest what to do. **Watcher** keeps an eye on your projects (failed checks, errors, old libraries). **Keeper** looks after the computer (updates waiting, full disk, failed services). **Tidy** finds old builds, big forgotten files and copies. **Scout** reads the news in your field and picks what matters to your projects. **Updater** updates your projects' libraries every week, runs their tests and keeps the work on a branch. Bots start coding jobs on their own; moving files to the bin always waits for your yes. |
 | 🛡️ **Rule review** | Point Mindbook at the folder with your agents' rules. When a rule changes, an agent reviews it (without touching anything) and reports contradictions or weakened safety rules to your Inbox. |
 | 💾 **Encrypted backup** | One file per day, encrypted with post-quantum protection, copied to two cloud drives of your choice. The clouds only ever see the locked file. |
 | 🏠 **Away from home** | With the free add-on [Tailscale](https://tailscale.com), the phone reaches your computer from anywhere, privately and encrypted. |
@@ -109,6 +109,7 @@ Follow https://raw.githubusercontent.com/Tariq-Anjum/Mindbook/main/AGENTS.md
 | Write a note | Browser: **Note**. Phone: **Notes → + Note**. |
 | Share more folders (read-only) | Add lines like `docs=~/Documents` to `~/.config/mindbook/roots`. |
 | Let a bot look after something | **Bots → + New bot** (browser or phone). Pick a kind, the folders it may look at, and when it wakes. |
+| Choose a bot's agent and model | **Bots → Settings** on its card: the agent tool (Claude Code, Codex, Pi, OpenCode, Antigravity), the model (empty = the tool's default) and whether it starts coding jobs on its own. |
 | Answer a bot | **Bots → Waiting for your yes.** Tap **Yes** or **No**. Old files go to the bin or into an archive, never straight to deletion. |
 | Check it is working | `mindbook status` |
 
@@ -157,13 +158,13 @@ Each bot is two notes in `Bots/NAME/`: **Job** (`SOUL.md`: what it does, which f
 
 1. On its schedule (every hour, every day, weekdays or every week), the bot gathers facts: Git state and failed checks of your projects, library updates, system updates, disk space, old build folders, news feeds.
 2. An AI agent of your choice reads the facts and writes a short report. It can only read; it cannot change anything.
-3. It may suggest up to four kinds of things. Each waits for your yes:
+3. It may suggest up to four kinds of things. Agent jobs start on their own (up to three a run; turn this off in the bot's **Settings**). The others wait for your yes:
 
-| Suggestion | What happens when you say yes |
+| Suggestion | What happens |
 | --- | --- |
 | 🗄️ **Archive** a folder | Packed into one compressed file in `~/Archive/YEAR-MONTH/` (or the folder named in `~/.config/mindbook/archive`), checked, then the original goes to the bin. |
 | 🗑️ **Move to the bin** | Goes to the bin, so you can bring it back. Projects with Git history are never binned, only archived. |
-| 🧑‍💻 **Agent job** | Starts an agent in a new Herdr tab with the job written out. You watch it like any agent. |
+| 🧑‍💻 **Agent job** | Starts an agent in a new Herdr tab with the job written out, allowed to work without asking at every step (Claude Code in auto mode, Codex inside its workspace sandbox). It never pushes or publishes. You watch it like any agent. |
 | ⌨️ **You run** | A command for you, like a system update that needs your password. Mindbook never runs it; tap **Copy**. |
 
 <div align="center">

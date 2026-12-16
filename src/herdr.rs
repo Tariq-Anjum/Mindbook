@@ -145,6 +145,18 @@ fn pane_of(v: &Value) -> Option<String> {
 
 /// A new tab (in a new space when none is given) with a shell, then the chosen agent in it, then the first prompt.
 pub fn start(space: &str, cwd: &str, kind: &str, label: &str, prompt: &str) -> io::Result<Value> {
+    start_with(space, cwd, kind, label, prompt, &[])
+}
+
+/// Like start, passing extra arguments to the agent (its model, how much it may do on its own).
+pub fn start_with(
+    space: &str,
+    cwd: &str,
+    kind: &str,
+    label: &str,
+    prompt: &str,
+    agent_args: &[String],
+) -> io::Result<Value> {
     if !Path::new(cwd).is_dir() {
         return Err(io::Error::other(format!("no such folder: {cwd}")));
     }
@@ -187,7 +199,7 @@ pub fn start(space: &str, cwd: &str, kind: &str, label: &str, prompt: &str) -> i
             .chars()
             .take(32)
             .collect();
-        herdr(&[
+        let mut args = vec![
             "agent",
             "start",
             &name,
@@ -197,7 +209,12 @@ pub fn start(space: &str, cwd: &str, kind: &str, label: &str, prompt: &str) -> i
             &pane,
             "--timeout",
             "60000",
-        ])?;
+        ];
+        if !agent_args.is_empty() {
+            args.push("--");
+            args.extend(agent_args.iter().map(String::as_str));
+        }
+        herdr(&args)?;
         if !prompt.trim().is_empty() {
             herdr(&["agent", "prompt", &pane, prompt.trim()])?;
         }

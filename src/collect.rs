@@ -98,7 +98,7 @@ pub fn facts(kind: &str, soul: &str, since: u64, seen: &[String]) -> (String, Ve
     };
     let dirs = folders(soul);
     match kind {
-        "watcher" => (cap(projects(&dirs, hours)), vec![]),
+        "watcher" | "updater" => (cap(projects(&dirs, hours)), vec![]),
         "keeper" => (cap(system()), vec![]),
         "tidy" => (cap(tidy(&dirs)), vec![]),
         "scout" => {

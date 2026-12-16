@@ -38,4 +38,4 @@ mindbook update                  # newest release; rolls back if it fails
 mindbook bots | bot NAME [--facts]  # list bots and waiting suggestions; wake one (or only show its facts)
 ```
 
-Notes are plain Markdown in `~/Mindbook`. `Memory/` is add-only; `Jobs/` holds finished agent sessions; `Inbox/` holds messages and answers. The backup key is `~/.local/state/mindbook/backup-key.txt`: never print or upload it; tell the person to keep a copy safe. Extra read-only folders: lines `name=/path` in `~/.config/mindbook/roots`. Bot suggestions act only after the person says yes in the app; never approve them yourself.
+Notes are plain Markdown in `~/Mindbook`. `Memory/` is add-only; `Jobs/` holds finished agent sessions; `Inbox/` holds messages and answers. The backup key is `~/.local/state/mindbook/backup-key.txt`: never print or upload it; tell the person to keep a copy safe. Extra read-only folders: lines `name=/path` in `~/.config/mindbook/roots`. Bot agent jobs may start on their own (per-bot setting); archive, bin and run-yourself suggestions act only after the person says yes in the app; never approve them yourself.

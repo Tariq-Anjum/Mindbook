@@ -135,7 +135,7 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px}
 .botface{display:inline-flex;flex:none}
 .botsvg{--bc:#6aa8ff;--bc2:#3d6fd6;overflow:visible}
 .botsvg.k-watcher{--bc:#22d3ee;--bc2:#0e7490}.botsvg.k-keeper{--bc:#a78bfa;--bc2:#6d28d9}
-.botsvg.k-tidy{--bc:#34d399;--bc2:#047857}.botsvg.k-scout{--bc:#fb923c;--bc2:#c2410c}.botsvg.k-custom{--bc:#f472b6;--bc2:#be185d}
+.botsvg.k-tidy{--bc:#34d399;--bc2:#047857}.botsvg.k-scout{--bc:#fb923c;--bc2:#c2410c}.botsvg.k-custom{--bc:#f472b6;--bc2:#be185d}.botsvg.k-updater{--bc:#facc15;--bc2:#a16207}
 .botsvg *{transform-box:fill-box;transform-origin:center}
 .botsvg .shadow{fill:#000;opacity:.18}
 .botsvg .head,.botsvg .torso{fill:var(--bc);stroke:var(--bc2);stroke-width:2}

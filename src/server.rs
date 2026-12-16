@@ -716,7 +716,10 @@ fn api(app: &Arc<App>, req: &Req) -> io::Result<Reply> {
                     v["bots"].as_object_mut().map(|m| m.remove(&id));
                     return Ok(());
                 }
-                for k in ["on", "every", "at", "day", "tool"] {
+                if let Some(m) = b["model"].as_str() {
+                    tasks::model_args("", m)?;
+                }
+                for k in ["on", "every", "at", "day", "tool", "model", "auto"] {
                     if !b[k].is_null() {
                         v["bots"][&id][k] = b[k].clone();
                     }
@@ -741,9 +744,11 @@ fn api(app: &Arc<App>, req: &Req) -> io::Result<Reply> {
                 s["state"] = json!(if yes { "doing" } else { "dismissed" });
                 Ok(s.clone())
             })?;
-            let tool = bots::load(&app.cfg.state)["bots"][s["bot"].as_str().unwrap_or("")]["tool"].as_str().unwrap_or("claude").to_string();
+            let bot = bots::load(&app.cfg.state)["bots"][s["bot"].as_str().unwrap_or("")].clone();
+            let tool = bot["tool"].as_str().unwrap_or("claude").to_string();
+            let model = bot["model"].as_str().unwrap_or("").to_string();
             let result = if yes {
-                bots::recheck(home, &app.cfg.state, &s).and_then(|_| bots::act(&s, &bots::archive_dir(), &tool))
+                bots::recheck(home, &app.cfg.state, &s).and_then(|_| bots::act(&s, &bots::archive_dir(), &tool, &model))
             } else {
                 Ok("Dismissed".into())
             };

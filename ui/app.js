@@ -418,7 +418,7 @@ function openRoot(root, path) {
 
 
 // ---------- bots: helpers that wake on a schedule, report to the Inbox and act only after a yes ----------
-const BOT_LOOK = { watcher: "Watches your projects", keeper: "Keeps this computer healthy", tidy: "Tidies your folders", scout: "Reads the news for you", custom: "Your own helper" };
+const BOT_LOOK = { watcher: "Watches your projects", keeper: "Keeps this computer healthy", tidy: "Tidies your folders", scout: "Reads the news for you", updater: "Updates your projects' libraries every week", custom: "Your own helper" };
 const BOT_STATE = { idle: "Resting", working: "Working…", needs: "Needs your yes", paused: "Paused" };
 const EVERY = { hourly: "Every hour", daily: "Every day", weekdays: "Weekdays", weekly: "Every week" };
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -431,6 +431,7 @@ function botSvg(kind, state, size) {
     keeper: '<g class="acc gear"><circle cx="60" cy="86" r="7"/><path d="M60 75v4M60 93v4M49 86h4M67 86h4M52 78l3 3M65 91l3 3M52 94l3-3M65 81l3-3"/></g>',
     tidy: '<g class="acc broom"><path class="stick" d="M96 58 L112 104"/><path class="bristle" d="M104 100l14-4 4 14-14 4z"/><circle class="dust d1" cx="104" cy="112" r="2"/><circle class="dust d2" cx="112" cy="114" r="1.6"/><circle class="dust d3" cx="98" cy="110" r="1.4"/></g>',
     scout: '<g class="acc glass"><circle cx="98" cy="70" r="9"/><path d="M104 77l8 9"/></g><g class="waves"><path class="w1" d="M50 9a14 14 0 0 1 20 0"/><path class="w2" d="M45 4a21 21 0 0 1 30 0"/></g>',
+    updater: '<g class="acc glass"><path d="M98 88V64M89 73l9-9 9 9"/></g>',
     custom: '<g class="acc spark"><path d="M100 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></g>',
   }[kind] || "";
   return '<svg class="botsvg k-' + kind + ' s-' + state + '" viewBox="0 0 120 124" width="' + size + '" height="' + size + '" aria-hidden="true">' +
@@ -501,12 +502,12 @@ function renderBots(box) {
         rep ? el("button", { textContent: "Report", onclick: () => openNote(rep.path) }) : null,
         el("button", { textContent: "Job", title: "Its SOUL.md: job, folders and feeds. Edit it like any note.", onclick: () => openNote(b.folder + "/SOUL.md") }),
         el("button", { textContent: "Memory", onclick: () => openNote(b.folder + "/MEMORY.md") }),
-        el("button", { textContent: "Schedule", onclick: () => botSchedule(b) }),
+        el("button", { textContent: "Settings", onclick: () => botSchedule(b) }),
         el("button", { textContent: b.on ? "Pause" : "Resume", onclick: () => post("bot", { id: b.id, on: !b.on }).then(loadBots).catch(fail) }),
         el("button", { className: "ghost", textContent: "Remove", onclick: () => confirm("Remove " + b.name + "? Its notes (job and memory) stay in Bots/.") && post("bot", { id: b.id, remove: true }).then(loadBots).catch(fail) })));
   });
   box.replaceChildren(el("div", { className: "bots-head" }, el("h2", { textContent: "Bots" }), el("button", { className: "primary", textContent: "+ New bot", onclick: newBot })),
-    el("p", { className: "muted", textContent: "Bots look around on their schedule, write a report to your Inbox and suggest what to do. They only read; anything that changes your computer waits for your yes." }),
+    el("p", { className: "muted", textContent: "Bots look around on their schedule, write a report to your Inbox and suggest what to do. They start coding jobs on their own (you can turn that off per bot); moving files to the bin always waits for your yes." }),
     sugg, botData.bots.length ? el("div", { className: "grid bots" }, ...cards) : el("div", { className: "card empty-bots" }, botFace("custom", "idle", 120), el("p", { textContent: "No bots yet. Start with Watcher for your projects, Keeper for this computer, Tidy for old files or Scout for news." }), el("button", { className: "primary", textContent: "+ New bot", onclick: newBot })));
 }
 function newBot() {
@@ -516,8 +517,10 @@ function newBot() {
   kind.onchange = show; show();
   const tool = el("select", {}, ...botData.tools.map(t => el("option", { value: t, textContent: t })));
   dialog("New bot", [["kind", "Kind", kind], ["name", "Name (optional)", el("input", { type: "text", placeholder: "Leave empty for the kind's name" })],
-    ["folders", "Folders it looks at, one per line (Watcher, Tidy, Scout)", el("textarea", { rows: 3, value: tools.home || "~" })], ["tool", "Agent that thinks for it", tool]], async v => {
+    ["folders", "Folders it looks at, one per line (Watcher, Tidy, Scout, Updater)", el("textarea", { rows: 3, value: tools.home || "~" })], ["tool", "Agent tool (harness) that thinks for it", tool],
+    ["model", "Model (optional; empty = the tool's default)", el("input", { type: "text", placeholder: "for example opus or gpt-6.3-astra" })]], async v => {
     const r = await post("bot", { make: v.kind, name: v.name, folders: v.folders.split("\n").map(s => s.trim()).filter(Boolean), tool: v.tool });
+    if (v.model.trim()) await post("bot", { id: r.id, model: v.model.trim() });
     toast("Made. It wakes on its schedule; Wake now runs it at once."); await loadFiles(); await loadBots(); return r;
   }, "Make it");
   $("#dlg-form").querySelector("h3").after(face);
@@ -527,8 +530,11 @@ function botSchedule(b) {
   const at = el("input", { type: "time", value: b.at });
   const day = el("select", {}, ...DAYS.map((d, i) => el("option", { value: i, textContent: d, selected: i === (b.day || 0) })));
   const tool = el("select", {}, ...botData.tools.map(t => el("option", { value: t, textContent: t, selected: t === b.tool })));
-  dialog("When " + b.name + " wakes", [["every", "How often", every], ["at", "At", at], ["day", "Day (every week)", day], ["tool", "Agent", tool]],
-    v => post("bot", { id: b.id, every: v.every, at: v.at, day: Number(v.day), tool: v.tool }).then(loadBots), "Save");
+  const model = el("input", { type: "text", value: b.model || "", placeholder: "empty = the tool's default" });
+  const auto = el("select", {}, el("option", { value: "yes", textContent: "Yes, start them on its own", selected: b.auto !== false }), el("option", { value: "no", textContent: "No, wait for my yes", selected: b.auto === false }));
+  dialog(b.name + " settings", [["every", "How often", every], ["at", "At", at], ["day", "Day (every week)", day], ["tool", "Agent tool (harness)", tool], ["model", "Model", model],
+    ["auto", "Coding jobs (deleting files always waits for your yes)", auto]],
+    v => post("bot", { id: b.id, every: v.every, at: v.at, day: Number(v.day), tool: v.tool, model: v.model.trim(), auto: v.auto === "yes" }).then(loadBots), "Save");
 }
 
 // ---------- dialogs ----------

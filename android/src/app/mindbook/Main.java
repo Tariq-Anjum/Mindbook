@@ -1336,7 +1336,7 @@ public final class Main extends Activity {
         LinearLayout list = screen("Bots", null, null, add);
         if (Sync.of(this) == null) { list.addView(padded(text("Link this phone to your computer first (More).", 15, MUTED, false))); return; }
         if (botsData == null) { list.addView(padded(text("Looking for your bots…", 15, MUTED, false))); return; }
-        TextView intro = text("Bots look around on their schedule, write a report to your Inbox and suggest what to do. Nothing changes until you say yes.", 13, MUTED, false);
+        TextView intro = text("Bots look around on their schedule, write a report to your Inbox and start coding jobs on their own. Moving files to the bin always waits for your yes.", 13, MUTED, false);
         intro.setPadding(dp(16), 0, dp(16), dp(4));
         list.addView(intro);
         JSONArray sugg = botsData.optJSONArray("suggestions"), bots = botsData.optJSONArray("bots");
@@ -1396,7 +1396,7 @@ public final class Main extends Activity {
         if (rep != null) addBtn(r, "Report", false, x -> openNote(rep.path));
         addBtn(r, "Job", false, x -> openNote(folder + "/SOUL.md"));
         addBtn(r, "Memory", false, x -> openNote(folder + "/MEMORY.md"));
-        addBtn(r, "When", false, x -> botSchedule(b));
+        addBtn(r, "Settings", false, x -> botSchedule(b));
         addBtn(r, b.optBoolean("on") ? "Pause" : "Resume", false, x -> botCall(jo("id", id, "on", !b.optBoolean("on")), null));
         addBtn(r, "Remove", false, x -> dialog().setTitle("Remove " + b.optString("name") + "?").setMessage("Its notes (job and memory) stay in Bots.")
                 .setNegativeButton("Keep", null).setPositiveButton("Remove", (d, w) -> botCall(jo("id", id, "remove", true), null)).show());
@@ -1520,10 +1520,20 @@ public final class Main extends Activity {
         f.addView(text("How often", 12, MUTED, false)); f.addView(every);
         f.addView(text("At", 12, MUTED, false)); f.addView(at);
         f.addView(text("Day (every week)", 12, MUTED, false)); f.addView(day);
-        f.addView(text("Agent", 12, MUTED, false)); f.addView(tool);
-        dialog().setTitle("When " + b.optString("name") + " wakes").setView(f).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) ->
+        f.addView(text("Agent tool (harness)", 12, MUTED, false)); f.addView(tool);
+        EditText model = field("Model (empty = the tool's default)", b.optString("model"), false);
+        f.addView(text("Model", 12, MUTED, false)); f.addView(model);
+        android.widget.CheckBox auto = new android.widget.CheckBox(this);
+        auto.setText("Start coding jobs on its own (moving files to the bin always waits for your yes)");
+        auto.setTextColor(TEXT);
+        auto.setChecked(b.optBoolean("auto", true));
+        f.addView(auto);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(f);
+        dialog().setTitle(b.optString("name") + " settings").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) ->
                 botCall(jo("id", b.optString("id"), "every", EVERY[every.getSelectedItemPosition()], "at", at.getText().toString().trim(),
-                        "day", day.getSelectedItemPosition(), "tool", tools.isEmpty() ? b.optString("tool") : tools.get(tool.getSelectedItemPosition())), "Saved")).show();
+                        "day", day.getSelectedItemPosition(), "tool", tools.isEmpty() ? b.optString("tool") : tools.get(tool.getSelectedItemPosition()),
+                        "model", model.getText().toString().trim(), "auto", auto.isChecked()), "Saved")).show();
     }
 
     // ---------- inbox ----------

@@ -320,10 +320,16 @@ fn run(args: &[String]) -> io::Result<()> {
                     .unwrap_or_default();
                 writeln!(
                     out,
-                    "{id}  {}  {} {}{}  {}",
+                    "{id}  {}  {} {}  {}{}{}  {}",
                     b["name"].as_str().unwrap_or(""),
                     b["every"].as_str().unwrap_or(""),
                     b["at"].as_str().unwrap_or(""),
+                    b["tool"].as_str().unwrap_or(""),
+                    b["model"]
+                        .as_str()
+                        .filter(|m| !m.is_empty())
+                        .map(|m| format!(" ({m})"))
+                        .unwrap_or_default(),
                     if b["on"] == true { "" } else { " (paused)" },
                     last
                 )?;

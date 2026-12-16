@@ -39,6 +39,7 @@ public final class BotView extends View {
             case "keeper": return new int[]{0xFFA78BFA, 0xFF6D28D9};
             case "tidy": return new int[]{0xFF34D399, 0xFF047857};
             case "scout": return new int[]{0xFFFB923C, 0xFFC2410C};
+            case "updater": return new int[]{0xFFFACC15, 0xFFA16207};
             default: return new int[]{0xFFF472B6, 0xFFBE185D};
         }
     }
@@ -169,6 +170,13 @@ public final class BotView extends View {
                     c.drawArc(new RectF(60 - rr, 15 - rr - (float) k * 4, 60 + rr, 15 + rr - (float) k * 4), 225, 90, false, p);
                 }
                 p.setAlpha(255);
+                break;
+            }
+            case "updater": {
+                float up = (float) (-3 * Math.max(0, Math.sin(run * Math.PI / (working ? .6 : 1.4))));
+                fill(0x99E0F2FE); c.drawCircle(98, 76, 13, p);
+                line(deep, 3); c.drawLine(98, 86 + up, 98, 66 + up, p);
+                c.drawLine(91, 73 + up, 98, 66 + up, p); c.drawLine(105, 73 + up, 98, 66 + up, p);
                 break;
             }
             default: {

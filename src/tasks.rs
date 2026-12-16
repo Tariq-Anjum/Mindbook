@@ -73,6 +73,40 @@ pub fn start(
     prompt: &str,
     done: impl FnOnce(Value) + Send + 'static,
 ) -> io::Result<Value> {
+    start_model(tool, "", cwd, prompt, done)
+}
+
+/// The flag each tool takes to pick a model ("" = the tool's own default).
+pub fn model_args(tool: &str, model: &str) -> io::Result<Vec<String>> {
+    let model = model.trim();
+    if model.is_empty() {
+        return Ok(vec![]);
+    }
+    if model.len() > 80
+        || !model
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._/:#@".contains(c))
+    {
+        return Err(io::Error::other(
+            "a model name has letters, digits and - . _ / : # @ only",
+        ));
+    }
+    let flag = if matches!(tool, "codex" | "opencode") {
+        "-m"
+    } else {
+        "--model"
+    };
+    Ok(vec![flag.to_string(), model.to_string()])
+}
+
+/// Like start, with a chosen model for the tool.
+pub fn start_model(
+    tool: &str,
+    model: &str,
+    cwd: &Path,
+    prompt: &str,
+    done: impl FnOnce(Value) + Send + 'static,
+) -> io::Result<Value> {
     let (_, cmd) = TOOLS
         .iter()
         .find(|(n, _)| *n == tool)
@@ -90,6 +124,7 @@ pub fn start(
     }
     let mut child = Command::new(cmd[0])
         .args(&cmd[1..])
+        .args(model_args(tool, model)?)
         .arg(prompt)
         .current_dir(cwd)
         .stdin(Stdio::null())
@@ -181,5 +216,12 @@ mod tests {
         assert!(start("nope", Path::new("/"), "x", |_| {}).is_err());
         assert!(start("claude", Path::new("/no/such/dir"), "x", |_| {}).is_err());
         assert!(start("claude", Path::new("/"), "  ", |_| {}).is_err());
+        assert_eq!(
+            model_args("codex", " gpt-6.3-astra ").unwrap(),
+            ["-m", "gpt-6.3-astra"]
+        );
+        assert_eq!(model_args("claude", "opus").unwrap(), ["--model", "opus"]);
+        assert!(model_args("claude", "").unwrap().is_empty());
+        assert!(model_args("pi", "x; rm -rf ~").is_err());
     }
 }
